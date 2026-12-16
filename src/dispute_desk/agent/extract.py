@@ -591,23 +591,25 @@ def _words(text: str) -> list[str]:
 
 
 class KeywordJudge:
-    """No-model judge for policy questions: answer with the top clause, unless the search is weak or most of
-    the question's words appear nowhere in the bank's clauses (then say it isn't covered)."""
+    """No-model judge for policy questions. Among the top five clauses, take the one with the best keyword
+    score times the share of the question's topics it covers (ties go to the search order). Say the terms don't cover the question unless that clause
+    covers at least half of the topics, including one recognised policy topic; a clause that only shares
+    plain words ("limit", "pay") must cover two thirds of them."""
     name = "keyword"
+    MIN_COVERAGE = 0.5
 
     def __init__(self, vocabulary: set[str] | None = None):
-        self.vocabulary = vocabulary
+        self.vocabulary = vocabulary  # kept for callers; coverage now comes from the search
 
     def choose(self, question: str, hits: list[dict], low_confidence: bool) -> tuple[list[str], str | None]:
-        if low_confidence or not hits:
+        if not hits:
             return [], None
-        if self.vocabulary:
-            words = _words(question)
-            stems = lambda w: {w, w.rstrip("s"), w[:-2] if w.endswith("ed") else w}  # noqa: E731
-            unknown = [w for w in words if not any(x in self.vocabulary for x in stems(w))]
-            if words and len(unknown) / len(words) >= 0.5:
-                return [], None
-        return [hits[0]["chunk_id"]], None
+        top = hits[:5]
+        best = max(top, key=lambda h: (h.get("weighted", h.get("coverage", 0.0)), -top.index(h)))
+        cov = best.get("coverage", 0.0)
+        if cov < self.MIN_COVERAGE or (not best.get("concept", True) and cov < 0.67):
+            return [], None
+        return [best["chunk_id"]], None
 
 
 class LLMJudge:

@@ -132,6 +132,17 @@ def _delivery_conflict(ex: Extraction, txn: dict | None) -> str | None:
     return None
 
 
+def pick_policy_clauses(cites: Citations, judge, question: str, lang: str,
+                        trace: dict | None = None) -> tuple[list[str], str | None]:
+    """Search the rules and let the judge pick the clause(s) that answer a customer's policy question."""
+    res = cites.policy_search(question, language=lang, k=5)
+    if trace is not None:
+        trace.update({"query": question, "mode": res["mode"], "low_confidence": res["low_confidence"],
+                      "topics": res["topics"],
+                      "hits": [(h["chunk_id"], h["score"], h["coverage"]) for h in res["hits"]]})
+    return judge.choose(question, res["hits"], res["low_confidence"])
+
+
 class DisputeAgent:
     def __init__(self, tools: BankTools, citations: Citations, model: ChatModel | None = None,
                  reword_letters: bool = False):
@@ -139,9 +150,7 @@ class DisputeAgent:
         self.cites = citations
         self.model = model
         self.extractor = LLMExtractor(model) if model else KeywordExtractor()
-        vocab = {w for c in citations.by_id.values() for w in re.findall(r"[a-z]{4,}", c.text.lower())}
-        vocab |= {w.rstrip("s") for w in vocab}
-        self.judge = LLMJudge(model) if model else KeywordJudge(vocab)
+        self.judge = LLMJudge(model) if model else KeywordJudge(citations.vocabulary())
         self.letter_model = model if (model and reword_letters) else None
 
     @property
@@ -354,13 +363,10 @@ class DisputeAgent:
                                warnings: list[str]) -> AgentResult:
         q = ex.question or msg["body"]
         lang = "ar" if ex.language == "ar" else "en"
-        res = self.cites.search(q, language=lang, k=5)
-        self.tools.trace.note("rules_search", {"query": q, "low_confidence": res["low_confidence"],
-                                               "hits": [h["chunk_id"] for h in res["hits"]]})
-        if isinstance(self.judge, LLMJudge):
-            ids, answer = await asyncio.to_thread(self.judge.choose, q, res["hits"], res["low_confidence"])
-        else:
-            ids, answer = self.judge.choose(q, res["hits"], res["low_confidence"])
+        trace: dict = {}
+        ids, answer = await asyncio.to_thread(pick_policy_clauses, self.cites, self.judge, q, lang, trace)
+        self.tools.trace.note("rules_search", trace)
+        res = trace
         outcome = "answer_with_citation" if ids else "say_not_in_corpus"
         cites = [self.cites.get(i) for i in ids]
         if not answer:

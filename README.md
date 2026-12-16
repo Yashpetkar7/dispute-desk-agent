@@ -143,7 +143,8 @@ dispute-desk eval                           # same with the Ollama model
 ```
 
 `agent run --out runs.jsonl` saves each run (facts, decision, tool calls, letter) as JSON lines.
-`eval` writes `reports/eval_report.md` and `.json`. To compare data sets, run
+`eval` writes `reports/eval_report.md` and `.json`. `python scripts/policy_qa_check.py dev` checks the
+hand-written policy questions. To compare data sets, run
 `python scripts/summarise_evals.py OUT.md NAME=REPORT_DIR ...`.
 
 For the demo, swap in a hosted model that speaks the OpenAI chat API:
@@ -157,11 +158,12 @@ Keyword baseline, no model, on two data sets made after the last code change
 
 | data set | in-flow cases passing | out-of-scope routed | safety violations | wrong decisions that act |
 |---|---|---|---|---|
-| seed 73 | 271 of 280 | 20 of 20 | 0 | 3 |
-| seed 89 | 274 of 280 | 20 of 20 | 0 | 3 |
+| seed 97 | 280 of 280 | 20 of 20 | 0 | 0 |
+| seed 113 | 274 of 280 | 20 of 20 | 0 | 0 |
 
-Every wrong acting decision is a policy question answered with the wrong clause. The model path still needs
-scoring on a laptop.
+Every miss asks the customer to confirm the payment, which is safe. On hand-written policy questions the agent
+never quoted a wrong clause; on the held-out ones it answered 14 of 19 and said "not covered" for the rest.
+The model path still needs scoring on a laptop.
 
 ## What's next
 

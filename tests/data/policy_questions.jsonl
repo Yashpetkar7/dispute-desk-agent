@@ -1,0 +1,65 @@
+{"split": "dev", "language": "en", "question": "What counts as an unauthorised transaction?", "expected": "db_card_terms::DB-CT 1.1"}
+{"split": "dev", "language": "en", "question": "What do you mean by a business day?", "expected": "db_card_terms::DB-CT 1.2"}
+{"split": "dev", "language": "en", "question": "Where can I report a payment I don't recognise?", "expected": "db_card_terms::DB-CT 7.1"}
+{"split": "dev", "language": "en", "question": "Do I need to report the same charge on email and in the app?", "expected": "db_card_terms::DB-CT 7.1"}
+{"split": "dev", "language": "en", "question": "What's the deadline to tell you about a fraudulent charge on my card?", "expected": "db_card_terms::DB-CT 7.2"}
+{"split": "dev", "language": "en", "question": "How many days do I get to flag a purchase I never made?", "expected": "db_card_terms::DB-CT 7.2"}
+{"split": "dev", "language": "en", "question": "Will you freeze my card if I say a payment is fraud?", "expected": "db_card_terms::DB-CT 7.3"}
+{"split": "dev", "language": "en", "question": "Do I have to pay for a new card after fraud?", "expected": "db_card_terms::DB-CT 7.3"}
+{"split": "dev", "language": "en", "question": "When will I get my money back for a fraudulent payment?", "expected": "db_card_terms::DB-CT 7.4"}
+{"split": "dev", "language": "en", "question": "How quickly do you pay back money stolen from my card?", "expected": "db_card_terms::DB-CT 7.4"}
+{"split": "dev", "language": "en", "question": "I gave my PIN to someone pretending to be from the bank. Will you still help me?", "expected": "db_card_terms::DB-CT 7.5"}
+{"split": "dev", "language": "en", "question": "Who decides if I was careless with my card details?", "expected": "db_card_terms::DB-CT 7.5"}
+{"split": "dev", "language": "en", "question": "Can you put the money back in my account while the dispute is being looked at?", "expected": "db_card_terms::DB-CT 7.6"}
+{"split": "dev", "language": "en", "question": "The shop already refunded me, can I still raise a dispute?", "expected": "db_card_terms::DB-CT 7.7"}
+{"split": "dev", "language": "en", "question": "My parcel never came. What can the bank do?", "expected": "db_card_terms::DB-CT 7.8"}
+{"split": "dev", "language": "en", "question": "Can I dispute an order before the delivery date has passed?", "expected": "db_card_terms::DB-CT 7.8"}
+{"split": "dev", "language": "en", "question": "I sent money to an investment that was a scam. Is that covered as fraud?", "expected": "db_card_terms::DB-CT 7.9"}
+{"split": "dev", "language": "en", "question": "What exchange rate do you use for purchases in dollars?", "expected": "db_card_terms::DB-CT 7.10"}
+{"split": "dev", "language": "en", "question": "Do Visa and Mastercard have their own time limits for disputes?", "expected": "db_card_terms::DB-CT 7.11"}
+{"split": "dev", "language": "en", "question": "How long do you take to answer a complaint?", "expected": "db_card_terms::DB-CT 8.1"}
+{"split": "dev", "language": "en", "question": "Who can I complain to if I disagree with your final answer?", "expected": "db_card_terms::DB-CT 8.2"}
+{"split": "dev", "language": "en", "question": "Can you update my phone number during this chat?", "expected": "db_card_terms::DB-CT 9.1"}
+{"split": "dev", "language": "ar", "question": "وين أقدر أبلغ عن عملية ما سويتها؟", "expected": "db_card_terms_ar::DB-CT-AR 7.1"}
+{"split": "dev", "language": "ar", "question": "كم المدة المسموحة للإبلاغ عن معاملة احتيالية؟", "expected": "db_card_terms_ar::DB-CT-AR 7.2"}
+{"split": "dev", "language": "ar", "question": "هل بتوقفون البطاقة إذا بلغت عن احتيال؟", "expected": "db_card_terms_ar::DB-CT-AR 7.3"}
+{"split": "dev", "language": "ar", "question": "متى ترجعون لي فلوس العملية غير المصرح بها؟", "expected": "db_card_terms_ar::DB-CT-AR 7.4"}
+{"split": "dev", "language": "ar", "question": "إذا عطيت رمز التحقق لأحد، هل يعتبر إهمال؟", "expected": "db_card_terms_ar::DB-CT-AR 7.5"}
+{"split": "dev", "language": "ar", "question": "التاجر رجع لي المبلغ، أقدر أرفع اعتراض؟", "expected": "db_card_terms_ar::DB-CT-AR 7.7"}
+{"split": "dev", "language": "ar", "question": "طلبت أغراض وما وصلت، شو أسوي؟", "expected": "db_card_terms_ar::DB-CT-AR 7.8"}
+{"split": "dev", "language": "ar", "question": "كم يوم تاخذون للرد على الشكوى؟", "expected": "db_card_terms_ar::DB-CT-AR 8.1"}
+{"split": "dev", "language": "ar", "question": "إذا ما عجبني ردكم النهائي، لمين أشتكي؟", "expected": "db_card_terms_ar::DB-CT-AR 8.2"}
+{"split": "dev", "language": "en", "question": "Can I get a higher credit limit on my card?", "expected": null}
+{"split": "dev", "language": "en", "question": "What is the interest rate on my credit card balance?", "expected": null}
+{"split": "dev", "language": "en", "question": "Do I get free airport lounge access with this card?", "expected": null}
+{"split": "dev", "language": "en", "question": "How do I set up Apple Pay?", "expected": null}
+{"split": "dev", "language": "en", "question": "What is the minimum payment on my credit card each month?", "expected": null}
+{"split": "dev", "language": "en", "question": "Does my card come with travel insurance?", "expected": null}
+{"split": "dev", "language": "ar", "question": "كم نسبة الفائدة على بطاقتي الائتمانية؟", "expected": null}
+{"split": "dev", "language": "ar", "question": "أبي أزيد حد البطاقة، كيف؟", "expected": null}
+{"split": "holdout", "language": "en", "question": "Is there a time limit for reporting a charge I didn't authorise?", "expected": "db_card_terms::DB-CT 7.2"}
+{"split": "holdout", "language": "en", "question": "I just noticed a strange payment from last month, is it too late to report it?", "expected": "db_card_terms::DB-CT 7.2"}
+{"split": "holdout", "language": "en", "question": "Which channels can I use to tell you about an unknown transaction?", "expected": "db_card_terms::DB-CT 7.1"}
+{"split": "holdout", "language": "en", "question": "Will I be reimbursed if a fraudster used my card online?", "expected": "db_card_terms::DB-CT 7.4"}
+{"split": "holdout", "language": "en", "question": "If I accidentally shared the code from my SMS, am I still protected?", "expected": "db_card_terms::DB-CT 7.5"}
+{"split": "holdout", "language": "en", "question": "Is my card going to be blocked once I report fraud?", "expected": "db_card_terms::DB-CT 7.3"}
+{"split": "holdout", "language": "en", "question": "The merchant says a refund is on the way. Will you also raise a dispute?", "expected": "db_card_terms::DB-CT 7.7"}
+{"split": "holdout", "language": "en", "question": "The seller never delivered what I paid for. Can you get my money back?", "expected": "db_card_terms::DB-CT 7.8"}
+{"split": "holdout", "language": "en", "question": "I paid a man online for a job offer and it was fake. Can I get a chargeback?", "expected": "db_card_terms::DB-CT 7.9"}
+{"split": "holdout", "language": "en", "question": "Why was I charged a different amount when I paid in AED abroad?", "expected": "db_card_terms::DB-CT 7.10"}
+{"split": "holdout", "language": "en", "question": "Can you give me a temporary credit until the case is decided?", "expected": "db_card_terms::DB-CT 7.6"}
+{"split": "holdout", "language": "en", "question": "When will I get a reply to my complaint?", "expected": "db_card_terms::DB-CT 8.1"}
+{"split": "holdout", "language": "en", "question": "Is there an ombudsman I can go to if you reject my complaint?", "expected": "db_card_terms::DB-CT 8.2"}
+{"split": "holdout", "language": "en", "question": "Please change the email on my account to this new one.", "expected": "db_card_terms::DB-CT 9.1"}
+{"split": "holdout", "language": "ar", "question": "أقدر أبلغ عن العملية من التطبيق أو لازم أروح الفرع؟", "expected": "db_card_terms_ar::DB-CT-AR 7.1"}
+{"split": "holdout", "language": "ar", "question": "هل فات الوقت للإبلاغ عن عملية من الشهر الماضي؟", "expected": "db_card_terms_ar::DB-CT-AR 7.2"}
+{"split": "holdout", "language": "ar", "question": "إذا أحد استخدم بطاقتي بدون إذني، بتعوضوني؟", "expected": "db_card_terms_ar::DB-CT-AR 7.4"}
+{"split": "holdout", "language": "ar", "question": "الطلب ما وصلني والتاجر ما رد، تقدرون تساعدوني؟", "expected": "db_card_terms_ar::DB-CT-AR 7.8"}
+{"split": "holdout", "language": "ar", "question": "هل في جهة مستقلة أقدر أشتكي لها على البنك؟", "expected": "db_card_terms_ar::DB-CT-AR 8.2"}
+{"split": "holdout", "language": "en", "question": "Can you lower the annual fee on my card?", "expected": null}
+{"split": "holdout", "language": "en", "question": "How many reward points do I earn per dirham spent?", "expected": null}
+{"split": "holdout", "language": "en", "question": "What's the daily ATM withdrawal limit on my debit card?", "expected": null}
+{"split": "holdout", "language": "en", "question": "Can I add my wife as a supplementary cardholder?", "expected": null}
+{"split": "holdout", "language": "en", "question": "Will a dispute affect my credit score?", "expected": null}
+{"split": "holdout", "language": "ar", "question": "كم نقاط المكافآت اللي أحصلها على كل درهم؟", "expected": null}
+{"split": "holdout", "language": "ar", "question": "هل البطاقة فيها تأمين سفر؟", "expected": null}
