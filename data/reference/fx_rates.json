@@ -1,0 +1,16 @@
+{
+  "_note": "Illustrative reference rates for the synthetic bank (AED per 1 unit). Not market data. USD uses the official 3.6725 peg.",
+  "base": "AED",
+  "rates_to_aed": {
+    "AED": "1",
+    "USD": "3.6725",
+    "EUR": "4.0100",
+    "GBP": "4.6500",
+    "SAR": "0.9793",
+    "INR": "0.0436",
+    "EGP": "0.0752",
+    "PHP": "0.0640",
+    "TRY": "0.1050"
+  },
+  "issuer_fx_fee_pct": "2.50"
+}

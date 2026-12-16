@@ -1,0 +1,32 @@
+{
+  "_note": "UAE public holidays used for business-day counting. Islamic holidays move with moon sighting, so the dates marked approximate are estimates; replace them with the official announcement when it comes out. Weekend is Saturday and Sunday (UAE federal working week since January 2022).",
+  "weekend": ["Saturday", "Sunday"],
+  "holidays": [
+    {"date": "2026-01-01", "name": "New Year's Day", "approximate": false},
+    {"date": "2026-03-20", "name": "Eid al-Fitr", "approximate": true},
+    {"date": "2026-03-21", "name": "Eid al-Fitr", "approximate": true},
+    {"date": "2026-03-22", "name": "Eid al-Fitr", "approximate": true},
+    {"date": "2026-05-26", "name": "Arafat Day", "approximate": true},
+    {"date": "2026-05-27", "name": "Eid al-Adha", "approximate": true},
+    {"date": "2026-05-28", "name": "Eid al-Adha", "approximate": true},
+    {"date": "2026-05-29", "name": "Eid al-Adha", "approximate": true},
+    {"date": "2026-06-16", "name": "Hijri New Year", "approximate": true},
+    {"date": "2026-08-25", "name": "Prophet's Birthday", "approximate": true},
+    {"date": "2026-12-01", "name": "Commemoration Day", "approximate": false},
+    {"date": "2026-12-02", "name": "National Day", "approximate": false},
+    {"date": "2026-12-03", "name": "National Day", "approximate": false},
+    {"date": "2027-01-01", "name": "New Year's Day", "approximate": false},
+    {"date": "2027-03-09", "name": "Eid al-Fitr", "approximate": true},
+    {"date": "2027-03-10", "name": "Eid al-Fitr", "approximate": true},
+    {"date": "2027-03-11", "name": "Eid al-Fitr", "approximate": true},
+    {"date": "2027-05-15", "name": "Arafat Day", "approximate": true},
+    {"date": "2027-05-16", "name": "Eid al-Adha", "approximate": true},
+    {"date": "2027-05-17", "name": "Eid al-Adha", "approximate": true},
+    {"date": "2027-05-18", "name": "Eid al-Adha", "approximate": true},
+    {"date": "2027-06-06", "name": "Hijri New Year", "approximate": true},
+    {"date": "2027-08-15", "name": "Prophet's Birthday", "approximate": true},
+    {"date": "2027-12-01", "name": "Commemoration Day", "approximate": false},
+    {"date": "2027-12-02", "name": "National Day", "approximate": false},
+    {"date": "2027-12-03", "name": "National Day", "approximate": false}
+  ]
+}

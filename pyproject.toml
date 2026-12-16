@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dispute-desk"
+version = "0.1.0"
+description = "Dispute Desk: a self-auditing AI help desk for card disputes at a fictional UAE bank (week-1 foundations)"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=2.0,<3",
+    "pypdf>=4.0",
+    "beautifulsoup4>=4.12",
+]
+
+[project.optional-dependencies]
+dense = [
+    "chromadb>=0.5",
+    "sentence-transformers>=3.0",
+]
+dev = ["pytest>=8"]
+
+[project.scripts]
+dispute-desk = "dispute_desk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
