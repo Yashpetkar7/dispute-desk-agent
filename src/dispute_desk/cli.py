@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from .config import DEFAULT_DB, GENERATED_DIR, INDEX_DIR
+from .config import DEFAULT_DB, DEFAULT_LABELS, GENERATED_DIR, INDEX_DIR
 
 DENSE = {"auto": "auto", "on": True, "off": False}
 
@@ -69,6 +69,53 @@ def _cmd_serve(a):
     mod.main(["--db", a.db])
 
 
+def _model_or_exit(spec):
+    from .agent.models import make_model
+    model = make_model(spec)
+    problem = model.ping() if hasattr(model, "ping") else None
+    if problem:
+        sys.exit(problem)
+    return model
+
+
+def _cmd_agent(a):
+    import asyncio
+    from .agent.run import resume_case, run_inbox, write_jsonl
+    if a.action == "resume":
+        if not a.case:
+            sys.exit("give the case id: dispute-desk agent resume CASE-XXXX")
+        done = asyncio.run(resume_case(Path(a.db), a.case))
+        print(json.dumps(done, indent=2, ensure_ascii=False, default=str))
+        return
+    model = _model_or_exit(a.model)
+
+    def show(r):
+        print(f"{r.message_id}  {r.intent:<22} -> {r.outcome:<24} txn={r.txn_id or '-':<9} case={r.case_id or '-'}"
+              + (f"  approvals={','.join(x['approval_id'] for x in r.approvals)}" if r.approvals else ""))
+
+    results = asyncio.run(run_inbox(Path(a.db), model, message_ids=a.message or None, limit=a.limit,
+                                    index_dir=Path(a.index_dir), reword_letters=a.reword_letters, on_result=show))
+    if a.out:
+        write_jsonl(results, Path(a.out))
+        print(f"wrote {len(results)} results to {a.out}")
+    elif len(results) == 1:
+        print(json.dumps(results[0].summary(), indent=2, ensure_ascii=False, default=str))
+
+
+def _cmd_eval(a):
+    import asyncio
+    from .evals.score import evaluate, write_report
+    model = _model_or_exit(a.model)
+    rep = asyncio.run(evaluate(model, Path(a.db), Path(a.labels), index_dir=Path(a.index_dir), limit=a.limit))
+    j, m = write_report(rep, Path(a.out))
+    agg = rep["scores"]
+    o = agg["overall_in_scope"]
+    print(f"model {rep['model']}: {o['passed']}/{o['n']} in-flow cases pass every check; "
+          f"out-of-scope routed {agg['out_of_scope_routing']['passed']}/{agg['out_of_scope_routing']['n']}; "
+          f"safety violations {agg['safety_violations']}; wrong acting decisions {agg['unsafe_misses']}")
+    print(f"report: {m}\n        {j}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="dispute-desk", description="Dispute Desk foundations (fictional Dunebridge Bank)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -116,6 +163,28 @@ def main(argv=None):
     sv.add_argument("system", choices=["core-banking", "card-processor", "case-management"])
     sv.add_argument("--db", default=str(DEFAULT_DB))
     sv.set_defaults(fn=_cmd_serve)
+
+    ag = sub.add_parser("agent", help="run the dispute agent over the inbox, or carry out approved steps")
+    ag.add_argument("action", choices=["run", "resume"])
+    ag.add_argument("case", nargs="?", help="case id (resume)")
+    ag.add_argument("--message", action="append", help="message id (repeatable); default every new message")
+    ag.add_argument("--limit", type=int)
+    ag.add_argument("--model", default=None,
+                    help="ollama:qwen2.5:7b (default, or $DD_MODEL), openai:<model>@<base_url>, or keyword (no model)")
+    ag.add_argument("--reword-letters", action="store_true", help="let the model reword customer letters (number-checked)")
+    ag.add_argument("--out", help="write full results with traces as JSONL")
+    ag.add_argument("--db", default=str(DEFAULT_DB))
+    ag.add_argument("--index-dir", default=str(INDEX_DIR))
+    ag.set_defaults(fn=_cmd_agent)
+
+    ev = sub.add_parser("eval", help="replay the inbox on a copy of the bank and score every case against the labels")
+    ev.add_argument("--model", default=None, help="as for agent run; keyword = no-model baseline")
+    ev.add_argument("--limit", type=int)
+    ev.add_argument("--db", default=str(DEFAULT_DB))
+    ev.add_argument("--labels", default=str(DEFAULT_LABELS))
+    ev.add_argument("--index-dir", default=str(INDEX_DIR))
+    ev.add_argument("--out", default=str(Path("reports")))
+    ev.set_defaults(fn=_cmd_eval)
 
     a = p.parse_args(argv)
     a.fn(a)

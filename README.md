@@ -1,4 +1,4 @@
-# Dispute Desk — week 1 foundations
+# Dispute Desk
 
 A self-auditing AI help desk for card disputes at **Dunebridge Bank**, a fictional UAE bank.
 This repo holds the parts the agent and the auditor will stand on:
@@ -111,10 +111,61 @@ without an answer in the corpus, and clashes between scheme and CBUAE clocks.
 - Synthetic world and labels; three MCP servers with 28 tools; approvals CLI.
 - 48 tests, all passing.
 
-## What's next (week 2)
+## The agent (week 2)
 
+The agent handles two flows: an **unauthorised online (card-not-present) purchase** and **goods or services not
+received**. Other complaints (charge after cancellation, duplicate processing, ATM) are handed to an analyst.
+It reads each message, finds the customer and the payment, works out deadlines and amounts in code, blocks the
+card where needed, opens a case, asks for approval, and drafts a reply in English or Arabic with clause citations.
+It never files a dispute or credits money by itself: an analyst approves first.
+
+### Set up a local model (laptop)
+
+1. Install Ollama for Windows from ollama.com and start it.
+2. Pull the model: `ollama pull qwen2.5:7b` (about 4.7 GB; `llama3.1:8b` is the alternative).
+3. In the repo: `pip install -e ".[dev]"`.
+
+Without Ollama everything still runs with `--model keyword`, a rules-only extractor with no model.
+
+### Run it
+
+```powershell
+dispute-desk generate                       # synthetic bank and inbox
+dispute-desk ingest --bank-only             # clause index for the bank's terms and procedure
+dispute-desk agent run --model keyword      # whole inbox, no model
+dispute-desk agent run --limit 20           # first 20 messages with qwen2.5:7b on Ollama
+dispute-desk agent run --model ollama:llama3.1:8b --limit 20
+dispute-desk approvals list                 # what the agent asked to do, with its reasons
+dispute-desk approvals approve APR-XXXXXXXX --analyst "Your Name"   # id from the list
+dispute-desk agent resume CASE-XXXXXXXX      # carries out only what was approved
+dispute-desk eval --model keyword           # score every message against the labels
+dispute-desk eval                           # same with the Ollama model
+```
+
+`agent run --out runs.jsonl` saves each run (facts, decision, tool calls, letter) as JSON lines.
+`eval` writes `reports/eval_report.md` and `.json`. To compare data sets, run
+`python scripts/summarise_evals.py OUT.md NAME=REPORT_DIR ...`.
+
+For the demo, swap in a hosted model that speaks the OpenAI chat API:
+`--model openai:MODEL_NAME@https://API_BASE/v1` with the key in the `DD_API_KEY` environment variable.
+`DD_MODEL` sets the default model for every command.
+
+### Results so far
+
+Keyword baseline, no model, on two data sets made after the last code change
+(full tables in `reports/agent_eval_keyword.md`):
+
+| data set | in-flow cases passing | out-of-scope routed | safety violations | wrong decisions that act |
+|---|---|---|---|---|
+| seed 73 | 271 of 280 | 20 of 20 | 0 | 3 |
+| seed 89 | 274 of 280 | 20 of 20 | 0 | 3 |
+
+Every wrong acting decision is a policy question answered with the wrong clause. The model path still needs
+scoring on a laptop.
+
+## What's next
+
+- Score the agent with `qwen2.5:7b` on Ollama and compare with the keyword baseline.
 - Run `fetch` + `ingest` on your laptop and check the public parsers on the real PDFs (see DECISIONS.md).
-- The agent for the first two flows (unauthorised online purchase, goods not received) on a local Ollama model.
-- The auditor: replay the 300 labelled cases, score path, citations, deadlines and amounts, and block a release
-  if any score drops.
+- The auditor: block a release if any score drops.
 - Dashboard.
