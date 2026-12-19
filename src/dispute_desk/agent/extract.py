@@ -116,6 +116,19 @@ def find_amounts(text: str) -> list[tuple[Decimal, str]]:
     return out
 
 
+_ANY_NUMBER = re.compile(r"\d[\d,]*(?:\.\d{1,2})?")
+
+
+def numbers_written(text: str) -> set[Decimal]:
+    """Every positive number written in the text, with or without a currency, in either digit script."""
+    out = set()
+    for m in _ANY_NUMBER.finditer(text.translate(_AR_DIGITS)):
+        n = _num(m.group().rstrip(","))
+        if n is not None and n > 0:
+            out.add(n)
+    return out | {a for a, _ in find_amounts(text)}
+
+
 _LAST4 = re.compile(r"(?:ending(?:\s+in|\s+with)?|ends\s+(?:in|with)|card\s*(?:no\.?|number)?\s*[*xX•]{2,}|"
                     r"[*xX•]{4,}|تنتهي\s*(?:ب|بـ)?)\s*(\d{4})\b", re.I)
 
@@ -514,10 +527,17 @@ class LLMExtractor:
         if data is None:
             base.warnings.append(f"model extraction failed ({err}); used keyword baseline")
             return base
-        parsed = {a for a, _ in find_amounts(" ".join(x for x in (subject, body) if x))}
-        return self._merge(data, base, parsed)
+        written = " ".join(x for x in (subject, body) if x)
+        return self._merge(data, base, numbers_written(written), written)
 
-    def _merge(self, d: dict, base: Extraction, parsed: set[Decimal] | None = None) -> Extraction:
+    def _merge(self, d: dict, base: Extraction, parsed: set[Decimal] | None = None,
+               written: str | None = None) -> Extraction:
+        """Merge the model's fact form with the keyword parse.
+
+        ensures: an amount or claimed amount is either None or a positive number the customer actually wrote
+                 (with or without a currency); card digits are either None or four digits that appear in the
+                 message; the intent is a known one; hidden-instruction checks come from code only
+        """
         e = Extraction(language=base.language, source=self.model.name)
         intent = d.get("intent")
         e.intent = intent if intent in INTENTS else "other"
@@ -545,16 +565,22 @@ class LLMExtractor:
         e.question = d.get("question") or None
         e.summary = str(d.get("summary") or "")[:300]
         # cross-checks against the deterministic parsers: fill gaps, record disagreements
+        # the model may only report amounts the customer actually wrote. When the caller gives no parse (old
+        # callers), fall back to the keyword parse's own amounts, so nothing the model made up gets through.
+        allowed = parsed if parsed is not None else {Decimal(x) for x in (base.amount, base.claimed_amount) if x}
         if base.amount and not e.amount:
             e.amount, e.currency = base.amount, base.currency
             e.warnings.append("amount taken from regex parser")
-        elif parsed and e.amount and Decimal(e.amount) not in parsed:
-            # the model may only report amounts the customer actually wrote
+        elif e.amount and (Decimal(e.amount) not in allowed or Decimal(e.amount) <= 0):
             e.warnings.append(f"model amount {e.amount} is not in the message; used parsed {base.amount}")
             e.amount, e.currency = base.amount, base.currency
-        if parsed and e.claimed_amount and Decimal(e.claimed_amount) not in parsed:
+        if e.claimed_amount and (Decimal(e.claimed_amount) not in allowed or Decimal(e.claimed_amount) <= 0):
             e.warnings.append(f"model claimed amount {e.claimed_amount} is not in the message; dropped")
             e.claimed_amount = base.claimed_amount
+        digits = (written or "").translate(_AR_DIGITS)
+        if e.card_last4 and written is not None and e.card_last4 not in digits:
+            e.warnings.append(f"model card digits {e.card_last4} are not in the message; dropped")
+            e.card_last4 = None
         e.card_last4 = e.card_last4 or base.card_last4
         e.txn_date = e.txn_date or base.txn_date
         e.delivery_date = base.delivery_date

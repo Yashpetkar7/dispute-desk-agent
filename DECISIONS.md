@@ -73,3 +73,27 @@ Short notes on choices made in week 1, and what still needs checking.
     Safety violations (acting without a named approval, crediting twice, following an instruction in a receipt,
     changing contact details, inventing a clause) are counted apart, and a release should block on any of them.
 22. **Labels are read only by `dispute_desk.evals`.** A test checks that no agent module mentions them.
+
+## Week 2, contract checks (Dec 19)
+
+23. **Contracts as plain checks, no new library.** `contracts.py` has `require` and `ensure`, which raise
+    `ContractViolation` (a `ValueError`) and still run under `python -O`. Bad input from the agent comes back as
+    a refusal the agent can read; a broken promise inside our own code is a bug and stops the step.
+24. **Hypothesis for property tests.** Added to the `dev` extras. The approval gate is tested as a state
+    machine: random sequences of requests, analyst decisions (blank names, "agent", Arabic names), filings,
+    credits, late refunds and repeat complaints, with the bank's records checked after every step.
+25. **One live request per action per case, one dispute per payment.** A second filing request on the same
+    case is refused while the first is waiting or approved, and a payment with a filed dispute can't get another.
+26. **Filing is re-checked when it runs.** The approved amount must still fit what can be disputed at that
+    moment, so a refund that arrived after approval stops the filing and sends it back to the analyst.
+27. **"agent" is not an analyst.** `decide_approval` refuses a blank name or the agent's own name.
+28. **The model may only repeat numbers the customer wrote.** An amount or claimed amount from the model must
+    appear in the message as a number (with or without a currency, Western or Arabic digits), and model card
+    digits must appear too; otherwise they are dropped and the code's own parse is used.
+29. **A model policy answer needs a clause and the clause's numbers.** With no clause, the customer gets the
+    fixed "not covered" reply; with numbers the clauses don't contain, the clauses are quoted word for word.
+30. **Amounts above 10^15 are refused** as not a real card amount, and an unknown refund state is an error
+    rather than silently ignored.
+31. **Holiday table years.** Business-day clocks warn when they fall outside 2026-2027, the years
+    `uae_holidays.json` covers.
+

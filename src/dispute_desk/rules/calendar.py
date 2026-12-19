@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from ..config import REFERENCE_DIR
+from ..contracts import ensure, require
 
 _DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -45,15 +46,24 @@ class BusinessCalendar:
 
         The day the clock starts (`start`) is never counted, matching wording
         like "within 2 complete business days" of receipt.
+
+        requires: n >= 0; the week has at least one working day
+        ensures:  for n > 0 the result is a business day after `start`, with exactly n business
+                  days from `start` to it; for n == 0 the result is `start`
         """
-        if n < 0:
-            raise ValueError("n must be >= 0")
-        d = to_date(start)
+        require(n >= 0, "n must be >= 0")
+        require(len(self.weekend) < 7, "a calendar needs at least one working day a week")
+        s = d = to_date(start)
         counted = 0
         while counted < n:
             d += timedelta(days=1)
             if self.is_business_day(d):
                 counted += 1
+        if n > 0:
+            ensure(d > s and self.is_business_day(d), f"{d} is not a business day after {s}")
+            ensure(self.business_days_between(s, d) == n, f"{s} + {n} business days counted wrongly")
+        else:
+            ensure(d == s, "adding 0 business days must not move the date")
         return d
 
     def business_days_between(self, start: date | str, end: date | str) -> int:
@@ -66,7 +76,12 @@ class BusinessCalendar:
             d += timedelta(days=1)
             if self.is_business_day(d):
                 count += 1
+        ensure(0 <= count <= (e - s).days, "business days can't exceed calendar days")
         return count
+
+    def covers(self, d: date | str) -> bool:
+        """True if the holiday table has dates for that year. Outside it, only weekends are known."""
+        return to_date(d).year in {h.year for h in self.holidays}
 
     def touches_approximate_holiday(self, start: date | str, end: date | str) -> bool:
         s, e = to_date(start), to_date(end)

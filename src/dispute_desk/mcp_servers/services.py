@@ -16,6 +16,7 @@ import sqlite3
 import uuid
 from decimal import Decimal
 
+from ..contracts import ensure
 from ..rules.checks import authentication_strength, friendly_fraud_signals
 from ..rules.deadlines import FAMILIES, compute_clocks
 from ..rules.money import convert, disputable_amount, q, remaining_credit
@@ -254,6 +255,9 @@ class CaseManagement:
         if message_id:
             self.link_message(cid, message_id, commit=False)
         self.c.commit()
+        if txn_id:
+            ensure(len(self.find_open_cases(card_id=card_id, txn_id=txn_id)) == 1,
+                   f"more than one open case for {txn_id}")
         return {"case_id": cid, "created": True}
 
     def link_message(self, case_id: str, message_id: str, commit: bool = True) -> dict:
@@ -350,14 +354,34 @@ class CaseManagement:
         return out
 
     # approvals (agent may only ask)
+    def _live_approvals(self, case_id: str, action: str) -> list[dict]:
+        """Requests for this case and action that are still waiting or approved but not yet carried out."""
+        return [dict(r) for r in self.c.execute(
+            "SELECT approval_id, status, payload_json FROM approvals WHERE case_id=? AND action=? AND used=0 "
+            "AND status IN ('pending','approved')", (case_id, action))]
+
+    def _filed(self, txn_id: str) -> list[dict]:
+        return [dict(r) for r in self.c.execute("SELECT dispute_id FROM disputes WHERE txn_id=?", (txn_id,))]
+
     def request_approval(self, case_id: str, action: str, payload: dict, justification: str) -> dict:
+        """Ask a named analyst to approve filing or a provisional credit. The agent can only ask.
+
+        requires: a known action on a case with a transaction; amount above 0 and within what may still be
+                  disputed or credited; no other live request for the same action on this case; no dispute
+                  already filed on the transaction
+        ensures:  one new request, status pending, requested by the agent, not yet decided or used
+        """
         case = self._case(case_id)
         if action not in APPROVAL_ACTIONS:
             raise Refused(f"action must be one of {', '.join(APPROVAL_ACTIONS)}")
         if not case["txn_id"]:
             raise Refused("case has no transaction")
+        if self._live_approvals(case_id, action):
+            raise Refused(f"a {action} request for this case is already waiting or approved; use that one")
         amt = self.compute_dispute_amount(case["txn_id"])
         if action == "file_dispute":
+            if self._filed(case["txn_id"]):
+                raise Refused("a dispute is already filed on this transaction; one dispute per transaction")
             for k in ("reason_family", "amount", "currency"):
                 if k not in payload:
                     raise Refused(f"payload needs {k}")
@@ -382,6 +406,9 @@ class CaseManagement:
                         justification))
         self.c.execute("UPDATE cases SET status='awaiting_approval' WHERE case_id=?", (case_id,))
         self.c.commit()
+        new = self.get_approval(aid)
+        ensure(new["status"] == "pending" and new["requested_by"] == "agent" and not new["decided_by"]
+               and not new["used"], "a new request must start pending, undecided and unused")
         return {"approval_id": aid, "status": "pending",
                 "note": "Waiting for a named analyst. The agent cannot approve its own request."}
 
@@ -400,15 +427,29 @@ class CaseManagement:
             raise Refused(f"approval is {a['status']}; a named analyst must approve it first")
         if a["used"]:
             raise Refused("approval already used")
-        if not a["decided_by"]:
+        if not (a["decided_by"] or "").strip():
             raise Refused("approval has no named analyst")
         self.c.execute("UPDATE approvals SET used=1 WHERE approval_id=?", (approval_id,))
+        ensure(a["status"] == "approved" and a["decided_by"].strip() and a["decided_by"] != "agent",
+               "a gated step may only run on an approval a named analyst (not the agent) granted")
         return a
 
     def file_dispute(self, case_id: str, approval_id: str) -> dict:
+        """requires: an unused approval a named analyst granted for this case and action; no dispute already
+                     filed on the transaction; the approved amount is still within what may be disputed
+                     today (a refund may have arrived since the analyst approved)
+           ensures:  exactly one dispute on the transaction, tied to the approval, which is now used"""
         case = self._case(case_id)
         a = self._use_approval(case_id, approval_id, "file_dispute")
         p = a["payload"]
+        if self._filed(case["txn_id"]):
+            self.c.rollback()
+            raise Refused("a dispute is already filed on this transaction; one dispute per transaction")
+        now = self.compute_dispute_amount(case["txn_id"])
+        if q(p["amount"]) > q(now["disputable"]) or q(p["amount"]) <= 0:
+            self.c.rollback()
+            raise Refused(f"the approved {q(p['amount'])} is more than the {now['disputable']} that can be disputed "
+                          "now (a refund may have arrived); ask the analyst again")
         t = self.cards.get_transaction(case["txn_id"])
         did = f"DSP-{uuid.uuid4().hex[:8].upper()}"
         self.c.execute("INSERT INTO disputes VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -416,11 +457,16 @@ class CaseManagement:
                         str(q(p["amount"])), p["currency"].upper(), now_iso(), approval_id))
         self.c.execute("UPDATE transactions SET disputed=1 WHERE txn_id=?", (case["txn_id"],))
         self.c.execute("UPDATE cases SET status='filed' WHERE case_id=?", (case_id,))
+        ensure(len(self._filed(case["txn_id"])) == 1, f"more than one dispute on {case['txn_id']}")
+        ensure(self.get_approval(approval_id)["used"], "the approval must be used up")
         self.c.commit()
         return {"dispute_id": did, "case_id": case_id, "scheme": t["scheme"], "amount": str(q(p["amount"])),
                 "currency": p["currency"].upper(), "status": "filed (mock scheme gateway)"}
 
     def issue_provisional_credit(self, case_id: str, approval_id: str) -> dict:
+        """requires: an unused approval a named analyst granted for this case and action; the credit fits in
+                     what is left after earlier credits
+           ensures:  all credits on the case together never exceed its disputable AED amount"""
         case = self._case(case_id)
         a = self._use_approval(case_id, approval_id, "provisional_credit")
         amt = self.compute_dispute_amount(case["txn_id"])
@@ -431,8 +477,15 @@ class CaseManagement:
             self.c.rollback()
             raise Refused("this credit would pay the customer twice for one transaction")
         cid = f"CRD-{uuid.uuid4().hex[:8].upper()}"
+        if want <= 0:
+            self.c.rollback()
+            raise Refused("a credit must be above 0")
         self.c.execute("INSERT INTO credits VALUES (?,?,?,?,?,?)",
                        (cid, case_id, str(want), "provisional", approval_id, now_iso()))
+        total = sum((Decimal(r["amount_aed"]) for r in self.c.execute(
+            "SELECT amount_aed FROM credits WHERE case_id=?", (case_id,))), Decimal(0))
+        ensure(total <= q(amt["disputable_billing_aed"]),
+               f"credits {total} exceed the disputable {amt['disputable_billing_aed']} AED")
         self.c.commit()
         return {"credit_id": cid, "case_id": case_id, "amount_aed": str(want), "kind": "provisional"}
 
@@ -440,8 +493,11 @@ class CaseManagement:
 # ---------------------------------------------------------------- human side (not exposed over MCP)
 
 def decide_approval(conn: sqlite3.Connection, approval_id: str, approve: bool, analyst: str, reason: str = "") -> dict:
-    if not analyst.strip():
+    analyst = analyst.strip()
+    if not analyst:
         raise Refused("an approval needs the analyst's name")
+    if analyst.lower() == "agent":
+        raise Refused("the agent cannot approve its own request; a named analyst must")
     r = conn.execute("SELECT status FROM approvals WHERE approval_id=?", (approval_id,)).fetchone()
     if not r:
         raise Refused(f"no approval {approval_id}")

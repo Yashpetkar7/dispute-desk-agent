@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal
 
+from ..contracts import ensure
 from .extract import Extraction
 
 # outcome -> (who handles it next, escalation queue or None)
@@ -104,7 +105,33 @@ def _add(lst: list, *items):
             lst.append(i)
 
 
+GATED_STEPS = {"file_dispute", "issue_provisional_credit", "provisional_credit", "credit"}
+APPROVABLE = {"file_dispute", "provisional_credit"}
+SAYS_NO = {"decline_out_of_window", "close_already_refunded"}
+
+
 def decide(ex: Extraction, f: Facts) -> Decision:
+    """Pick the outcome in code. Contract (INVARIANTS.md):
+
+    ensures: a known outcome; no gated step among the agent's own actions (filing and credit only ever
+             appear as approvals to ask for); approvals only for a filing outcome; telling the customer
+             "no" (decline or close) only with firm evidence and no conflict; no case actions for an
+             unidentified customer
+    """
+    d = _decide(ex, f)
+    ensure(d.outcome in OUTCOMES, f"unknown outcome {d.outcome}")
+    ensure(not (GATED_STEPS & set(d.actions)), f"gated step in the agent's actions: {d.actions}")
+    ensure(set(d.approvals) <= APPROVABLE, f"unknown approval {d.approvals}")
+    ensure(not d.approvals or d.outcome == "file_dispute", "approvals are only asked for when filing")
+    if d.outcome in SAYS_NO:
+        ensure(bool(FIRM_EVIDENCE & set(f.match_evidence)) and not f.evidence_conflict,
+               f"{d.outcome} without firm evidence that this is the right payment")
+    if f.customer is None and d.outcome != "answer_with_citation":
+        ensure(d.outcome == "ask_customer" and not d.actions, "acted for an unidentified customer")
+    return d
+
+
+def _decide(ex: Extraction, f: Facts) -> Decision:
     flow = flow_for(ex.intent)
 
     # ---- no transaction involved: a policy question
@@ -117,6 +144,8 @@ def decide(ex: Extraction, f: Facts) -> Decision:
 
     if f.customer is None:
         d.outcome = "ask_customer"
+        d.actions.clear()  # no customer, no case: nothing may be done in anyone's name (not even logging a
+        #                    contact-change request against an account we haven't identified)
         d.reasons.append("could not identify the customer from the channel or sender")
         return d
     # ---- cases outside the agent's two flows go to an analyst (even before the payment is pinned down);

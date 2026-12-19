@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 *.egg-info/
 .pytest_cache/
+.hypothesis/
 # generated or downloaded at run time
 data/raw/
 data/index/

@@ -9,9 +9,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 
+from ..contracts import ensure, require
 from .calendar import BusinessCalendar, default_calendar, to_date
 from .rulebook import rule
 
+_BUSINESS_DAY_RULES = {"CBUAE_REPORT_30BD", "CBUAE_ACK_2BD", "CBUAE_FINAL_30BD"}
 FAMILIES = ("fraud", "consumer_dispute", "processing_error", "authorisation", "atm_cash")
 
 
@@ -80,9 +82,16 @@ def compute_clocks(*, family: str, processing_date: date | str, complaint_receiv
     expected_delivery:  agreed delivery/service date, for goods or services not received
     non_receipt:        True for "goods or services not received" (Visa 13.1 / Mastercard 4853 non-receipt);
                         turns on the expected-delivery clock and the too-early check
+
+    requires: a known family
+    ensures:  every clock is computed here, from the rule table (never by the model):
+              - the acknowledgement is a business day after receipt, and the final response is not before it
+              - scheme_days_left is today's distance to the scheme deadline; in window means 0 or more days left
+              - urgent only inside the window with 10 or fewer days left
+              - fraud: the CBUAE report window ends on a business day after the customer was informed, and
+                reimbursement is due 30 calendar days after the report
     """
-    if family not in FAMILIES:
-        raise ValueError(f"unknown family {family!r}")
+    require(family in FAMILIES, f"unknown family {family!r}")
     cal = calendar or default_calendar()
     today_d, received = to_date(today), to_date(complaint_received)
     pdate = to_date(processing_date)
@@ -126,4 +135,26 @@ def compute_clocks(*, family: str, processing_date: date | str, complaint_receiv
         "30 calendar days after the complaint")
     if cal.touches_approximate_holiday(received, final):
         rep.warnings.append("complaint clock crosses an estimated Islamic holiday date")
+    missing = sorted({d.due.year for d in rep.deadlines.values() if d.rule_id in _BUSINESS_DAY_RULES
+                      and not cal.covers(d.due)} | ({received.year} if not cal.covers(received) else set()))
+    if missing and cal.holidays:
+        rep.warnings.append(f"holiday table has no dates for {', '.join(map(str, missing))}: "
+                            "business-day clocks count weekends only")
+    _check_clocks(rep, family, received, cal, to_date(informed_date or pdate))
     return rep
+
+
+def _check_clocks(rep: ClockReport, family: str, received: date, cal: BusinessCalendar, informed: date) -> None:
+    ack, final = rep.due("complaint_ack"), rep.due("final_response")
+    ensure(ack > received and cal.is_business_day(ack), f"acknowledgement {ack} is not a business day after {received}")
+    ensure(final >= ack and cal.is_business_day(final), f"final response {final} is before the acknowledgement")
+    filing = rep.due("scheme_filing")
+    ensure(rep.scheme_days_left == (filing - rep.today).days, "scheme days left disagrees with the deadline")
+    ensure(rep.scheme_in_window == (rep.scheme_days_left >= 0), "in-window flag disagrees with days left")
+    ensure(not rep.urgent or (rep.scheme_in_window and rep.scheme_days_left <= rule("DB_URGENT_10CD").days),
+           "urgent outside the last 10 days of the window")
+    if family == "fraud":
+        end = rep.due("cbuae_report_window_end")
+        ensure(end > informed and cal.is_business_day(end), f"CBUAE window end {end} is not a business day")
+        ensure(rep.cbuae_reported_in_time == (received <= end), "reported-in-time flag disagrees with the window")
+        ensure(rep.due("cbuae_reimbursement_due") == received + timedelta(days=30), "reimbursement date is off")

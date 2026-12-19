@@ -25,6 +25,14 @@ from ..mcp_servers import card_processor, case_management, core_banking
 
 SERVERS = {"core_banking": core_banking, "card_processor": card_processor, "case_management": case_management}
 GATED_TOOLS = {"file_dispute", "issue_provisional_credit"}
+# The only tools the agent's runbook may call. A new tool on a server does not become usable by the agent
+# until it is added here on purpose (INVARIANTS.md, rule 4).
+AGENT_TOOLS = frozenset({
+    "get_message", "find_customer", "get_customer", "search_transactions", "get_transaction",
+    "find_open_cases", "compute_deadlines", "compute_dispute_amount", "friendly_fraud_check",
+    "open_case", "link_message", "add_note", "block_card", "request_contact_change", "set_priority",
+    "request_approval", "escalate", "close_case", "draft_letter", "get_case", "get_approval",
+})
 
 
 class ToolRefused(Exception):
@@ -90,16 +98,27 @@ class BankTools:
         self.trace = Trace()
         return self.trace
 
+    def allowed(self) -> frozenset[str]:
+        return AGENT_TOOLS | GATED_TOOLS if self.allow_gated else AGENT_TOOLS
+
     def available(self) -> list[str]:
-        return [t for t, (_, tier) in self.tool_tiers.items() if self.allow_gated or tier != "gated"]
+        return [t for t, (_, tier) in self.tool_tiers.items()
+                if t in self.allowed() and (self.allow_gated or tier != "gated")]
 
     async def call(self, tool: str, **args) -> object:
+        """requires: the tool exists, is on the agent's allow-list, and is not gated unless this belt was
+                     opened for analyst-approved actions
+           ensures:  the call is recorded in the trace, whatever the outcome"""
         if tool not in self.tool_tiers:
+            self.trace.steps.append(TraceStep("refused", None, tool, args, "no such tool", 0, None))
             raise ToolRefused(f"no tool {tool}")
         server, tier = self.tool_tiers[tool]
         if tier == "gated" and not self.allow_gated:
             self.trace.steps.append(TraceStep("refused", server, tool, args, "gated tool is not in the agent's tool belt", 0, tier))
             raise ToolRefused(f"{tool} moves money or files with a scheme; only an approved analyst action can run it")
+        if tool not in self.allowed():
+            self.trace.steps.append(TraceStep("refused", server, tool, args, "not on the agent's allow-list", 0, tier))
+            raise ToolRefused(f"{tool} is not one of the tools the agent may use")
         args = {k: v for k, v in args.items() if v is not None}
         t0 = time.perf_counter()
         r = await self.clients[server].call_tool(tool, args)

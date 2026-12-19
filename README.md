@@ -165,9 +165,22 @@ Every miss asks the customer to confirm the payment, which is safe. On hand-writ
 never quoted a wrong clause; on the held-out ones it answered 14 of 19 and said "not covered" for the rest.
 The model path still needs scoring on a laptop.
 
+## Rules that never break (contract checks)
+
+`INVARIANTS.md` lists ten rules, such as "no filing or crediting without a named analyst" and "deadlines and
+amounts are computed in code, never by the model". Key functions check them at run time (requires/ensures),
+and Hypothesis property tests throw thousands of generated inputs at them: zero, negative and huge amounts,
+holiday dates, duplicate tickets, Arabic text, already-refunded payments and a model that misbehaves on purpose.
+
+```powershell
+python -m pytest              # or: make check
+```
+
+The first run found eight bugs, now fixed with regression tests (listed in `INVARIANTS.md`).
+
 ## What's next
 
 - Score the agent with `qwen2.5:7b` on Ollama and compare with the keyword baseline.
 - Run `fetch` + `ingest` on your laptop and check the public parsers on the real PDFs (see DECISIONS.md).
-- The auditor: block a release if any score drops.
+- The auditor: block a release if any score drops or any contract check fails.
 - Dashboard.

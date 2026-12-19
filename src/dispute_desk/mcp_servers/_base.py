@@ -16,6 +16,7 @@ except ImportError:  # pragma: no cover - SDK v1 fallback
 from mcp.types import ToolAnnotations
 
 from ..config import DEFAULT_DB
+from ..contracts import ContractViolation
 from .db import audit, connect
 from .services import GATED, READ, REVERSIBLE, Refused
 
@@ -44,7 +45,8 @@ def _audited(conn, server_name, tool, tier, fn):
     def wrapper(*args, **kwargs):
         try:
             result = fn(*args, **kwargs)
-        except Refused as e:
+        except (Refused, ContractViolation) as e:  # a guardrail or a contract check said no
+            conn.rollback()
             audit(conn, server_name, tool, tier, kwargs, f"refused: {e}")
             return {"refused": True, "reason": str(e)}
         audit(conn, server_name, tool, tier, kwargs, "ok: " + json.dumps(result, default=str, ensure_ascii=False)[:300])

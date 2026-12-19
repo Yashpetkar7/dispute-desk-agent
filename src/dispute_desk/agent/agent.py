@@ -27,7 +27,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 
 from .citations import Citations
-from .draft import collect_citations, dispute_draft, fact_sheet, reply_language, write_letter
+from ..contracts import ensure
+from .draft import numbers_in, collect_citations, dispute_draft, fact_sheet, reply_language, write_letter
 from .extract import Extraction, KeywordExtractor, KeywordJudge, LLMExtractor, LLMJudge, to_date
 from .match import rank
 from .models import ChatModel
@@ -134,13 +135,37 @@ def _delivery_conflict(ex: Extraction, txn: dict | None) -> str | None:
 
 def pick_policy_clauses(cites: Citations, judge, question: str, lang: str,
                         trace: dict | None = None) -> tuple[list[str], str | None]:
-    """Search the rules and let the judge pick the clause(s) that answer a customer's policy question."""
+    """Search the rules and let the judge pick the clause(s) that answer a customer's policy question.
+
+    ensures: every chosen clause is one of this question's search hits, exists in the clause index and is in
+             the customer's language; the no-model judge only picks a clause that covers at least half of the
+             question's topics; a model-written answer is kept only if it cites a clause and every number in
+             it appears in the cited clauses (otherwise the clauses are quoted word for word, or the customer
+             is told the terms don't cover the question)
+    """
     res = cites.policy_search(question, language=lang, k=5)
     if trace is not None:
         trace.update({"query": question, "mode": res["mode"], "low_confidence": res["low_confidence"],
                       "topics": res["topics"],
                       "hits": [(h["chunk_id"], h["score"], h["coverage"]) for h in res["hits"]]})
-    return judge.choose(question, res["hits"], res["low_confidence"])
+    ids, answer = judge.choose(question, res["hits"], res["low_confidence"])
+    hits = {h["chunk_id"]: h for h in res["hits"]}
+    ensure(all(i in hits for i in ids), f"judge chose a clause outside the search hits: {ids}")
+    ensure(all(cites.has(i) for i in ids), f"judge chose a clause missing from the index: {ids}")
+    ensure(all(cites.get(i).language == lang for i in ids), "cited clause is not in the customer's language")
+    if isinstance(judge, KeywordJudge):
+        ensure(all(hits[i]["coverage"] >= judge.MIN_COVERAGE for i in ids), "cited clause covers too little")
+    if answer and (not ids or unsupported_numbers(answer, [cites.get(i).text for i in ids])):
+        if trace is not None:
+            trace["answer_rejected"] = "model answer had no clause or used numbers the clauses don't contain"
+        answer = None
+    return ids, answer
+
+
+def unsupported_numbers(answer: str, clause_texts: list[str]) -> set[str]:
+    """Numbers in a model-written answer that none of the cited clauses contain."""
+    allowed = set().union(*(numbers_in(t) for t in clause_texts)) if clause_texts else set()
+    return numbers_in(answer) - allowed
 
 
 class DisputeAgent:
