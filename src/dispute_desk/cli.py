@@ -170,7 +170,7 @@ def main(argv=None):
     ag.add_argument("--message", action="append", help="message id (repeatable); default every new message")
     ag.add_argument("--limit", type=int)
     ag.add_argument("--model", default=None,
-                    help="ollama:qwen2.5:7b (default, or $DD_MODEL), openai:<model>@<base_url>, or keyword (no model)")
+                    help="keyword (default, no model, or $DD_MODEL) or a hosted model as openai:<model>@<base_url>")
     ag.add_argument("--reword-letters", action="store_true", help="let the model reword customer letters (number-checked)")
     ag.add_argument("--out", help="write full results with traces as JSONL")
     ag.add_argument("--db", default=str(DEFAULT_DB))

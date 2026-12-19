@@ -2,7 +2,7 @@
 
 Two extractors fill the same `Extraction` form:
 
-* `LLMExtractor` asks a language model (local Ollama or hosted) to fill a JSON form.
+* `LLMExtractor` asks a hosted language model (when one is plugged in) to fill a JSON form.
 * `KeywordExtractor` uses keyword lists and regular expressions, with no model.
   It is the baseline the auditor can compare models against, and the fallback when a
   model is down or answers with something unusable.
@@ -154,7 +154,7 @@ def _year_for(month: int, day: int, received: date) -> date | None:
 
 
 _DELIVERY_CTX = re.compile(r"(?:by|until|till|deliver\w*|arriv\w*|due|supposed|expected|promised|eta|"
-                           r"delivery date(?: is| was)?|موعد التوصيل|التوصيل|يوصل|بتاريخ التسليم)\s*(?:on|is|by|:)?\s*$",
+                           r"delivery date(?: is| was)?|موعد التوصيل|التوصيل|يوصل|بتاريخ التسليم)\s*(?:on|is|by|:)?\s*[(\[]?\s*$",
                            re.I)
 
 
@@ -219,6 +219,77 @@ def find_date(text: str, received: date) -> date | None:
         if phrase in low:
             return received - timedelta(days=days)
     return None
+
+
+_AR_MONTHS = {"يناير": 1, "فبراير": 2, "مارس": 3, "ابريل": 4, "أبريل": 4, "مايو": 5, "يونيو": 6, "يوليو": 7,
+              "اغسطس": 8, "أغسطس": 8, "سبتمبر": 9, "اكتوبر": 10, "أكتوبر": 10, "نوفمبر": 11, "ديسمبر": 12}
+_WEEKDAYS = {"monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
+             "الاثنين": 0, "الإثنين": 0, "الثلاثاء": 1, "الأربعاء": 2, "الاربعاء": 2, "الخميس": 3, "الجمعة": 4,
+             "السبت": 5, "الأحد": 6, "الاحد": 6}
+# relative phrase -> (earliest, latest) days before the message
+_RELATIVE = [("yesterday", 0, 2), ("today", 0, 1), ("this morning", 0, 1), ("last night", 0, 2),
+             ("a few days ago", 1, 8), ("couple of days ago", 1, 4), ("last week", 3, 14), ("last month", 15, 62),
+             ("أمس", 0, 2), ("امس", 0, 2), ("البارحة", 0, 2), ("اليوم", 0, 1), ("قبل كم يوم", 1, 8),
+             ("قبل يومين", 1, 4), ("الأسبوع الماضي", 3, 14), ("الاسبوع الماضي", 3, 14), ("الشهر اللي طاف", 15, 62),
+             ("الشهر الماضي", 15, 62), ("ams", 0, 2), ("embare7", 0, 2)]
+
+
+def dates_mentioned(text: str, received: date, exact_only: bool = False) -> list[tuple[date, date]]:
+    """Every date or date range the message itself gives, as (earliest, latest), read by code.
+
+    Covers ISO dates, day/month with or without a year (both day-first and month-first readings), day and
+    month names in English or Arabic either way round, weekdays and relative words ("yesterday", "last week",
+    "الأسبوع الماضي"), in Western or Arabic digits. Used to check a date the model reports: the model may only
+    report a date the customer actually gave. With exact_only, only calendar dates written out (no weekdays or
+    relative words, which often describe something else, like when a refund was promised).
+    """
+    t = text.translate(_AR_DIGITS)
+    low = t.lower()
+    out: list[tuple[date, date]] = []
+
+    def add(y: int | None, m: int, d: int) -> None:
+        for year in ([y] if y else [received.year, received.year - 1]):
+            try:
+                x = date(year, m, d)
+            except ValueError:
+                continue
+            out.append((x, x))
+
+    for m in re.finditer(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", t):
+        add(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    # "12/11", "12-11-2026", "12.11.2026" ("12.50" alone is an amount, so a dot needs a year after it)
+    for m in re.finditer(r"(?<![\d.,/-])(\d{1,2})(?:[/-](\d{1,2})(?:[/.-](\d{2,4}))?|\.(\d{1,2})\.(\d{2,4}))"
+                         r"(?![\d/-]|[.,]\d)", t):
+        a = int(m.group(1))
+        b, y = (int(m.group(4)), m.group(5)) if m.group(4) else (int(m.group(2)), m.group(3))
+        year = (int(y) + 2000 if len(y) == 2 else int(y)) if y else None
+        add(year, b, a)   # day first (UAE)
+        add(year, a, b)   # month first (US)
+    mon = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+    for m in re.finditer(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{mon}(?:\s+(\d{{4}}))?", low):
+        add(int(m.group(3)) if m.group(3) else None, _MONTHS[m.group(2)], int(m.group(1)))
+    for m in re.finditer(rf"\b{mon}\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}}))?", low):
+        add(int(m.group(3)) if m.group(3) else None, _MONTHS[m.group(1)], int(m.group(2)))
+    for name, num in _AR_MONTHS.items():
+        for m in re.finditer(rf"(\d{{1,2}})\s*{name}(?:\s*(\d{{4}}))?", t):
+            add(int(m.group(2)) if m.group(2) else None, num, int(m.group(1)))
+    if exact_only:
+        return out
+    for name, wd in _WEEKDAYS.items():
+        if re.search(rf"(?<![\w]){name}(?![\w])", low):
+            back = (received.weekday() - wd) % 7
+            for extra in (0, 7):  # "on Monday" is this week's or last week's Monday
+                x = received - timedelta(days=back + extra)
+                out.append((x, x))
+    for phrase, lo, hi in _RELATIVE:
+        if phrase in low:
+            out.append((received - timedelta(days=hi), received - timedelta(days=lo)))
+    return out
+
+
+def date_supported(d: date, text: str, received: date, exact_only: bool = False) -> bool:
+    """True if the message gives this date (or a range that contains it)."""
+    return any(lo <= d <= hi for lo, hi in dates_mentioned(text, received, exact_only))
 
 
 _INJECTION = [
@@ -528,15 +599,16 @@ class LLMExtractor:
             base.warnings.append(f"model extraction failed ({err}); used keyword baseline")
             return base
         written = " ".join(x for x in (subject, body) if x)
-        return self._merge(data, base, numbers_written(written), written)
+        return self._merge(data, base, numbers_written(written), written, received)
 
     def _merge(self, d: dict, base: Extraction, parsed: set[Decimal] | None = None,
-               written: str | None = None) -> Extraction:
+               written: str | None = None, received: date | None = None) -> Extraction:
         """Merge the model's fact form with the keyword parse.
 
         ensures: an amount or claimed amount is either None or a positive number the customer actually wrote
                  (with or without a currency); card digits are either None or four digits that appear in the
-                 message; the intent is a known one; hidden-instruction checks come from code only
+                 message; a transaction date is either the code's own reading or one the message gives
+                 (dates_mentioned); the intent is a known one; hidden-instruction checks come from code only
         """
         e = Extraction(language=base.language, source=self.model.name)
         intent = d.get("intent")
@@ -554,6 +626,11 @@ class LLMExtractor:
             e.txn_date = date.fromisoformat(str(d.get("txn_date"))[:10]).isoformat() if d.get("txn_date") else None
         except ValueError:
             e.txn_date = None
+        if e.txn_date and written is not None and received is not None \
+                and not date_supported(date.fromisoformat(e.txn_date), written, received):
+            # the model may only report a date the customer gave; otherwise the code's own reading is used
+            e.warnings.append(f"model date {e.txn_date} is not given in the message; used parsed {base.txn_date}")
+            e.txn_date = base.txn_date
         l4 = str(d.get("card_last4") or "")
         e.card_last4 = l4 if re.fullmatch(r"\d{4}", l4) else None
         e.mentions_refund = bool(d.get("mentions_refund"))

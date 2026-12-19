@@ -119,13 +119,12 @@ It reads each message, finds the customer and the payment, works out deadlines a
 card where needed, opens a case, asks for approval, and drafts a reply in English or Arabic with clause citations.
 It never files a dispute or credits money by itself: an analyst approves first.
 
-### Set up a local model (laptop)
+### Models
 
-1. Install Ollama for Windows from ollama.com and start it.
-2. Pull the model: `ollama pull qwen2.5:7b` (about 4.7 GB; `llama3.1:8b` is the alternative).
-3. In the repo: `pip install -e ".[dev]"`.
-
-Without Ollama everything still runs with `--model keyword`, a rules-only extractor with no model.
+Everything runs with no model: `keyword` (the default) is a rules-only extractor and clause judge. No local
+model is used in this project, so there is nothing to install. When you pick a hosted model, plug it in with
+`--model openai:MODEL_NAME@https://API_BASE/v1` (see below); every model reply goes through the same contract
+checks as the keyword baseline.
 
 ### Run it
 
@@ -133,13 +132,11 @@ Without Ollama everything still runs with `--model keyword`, a rules-only extrac
 dispute-desk generate                       # synthetic bank and inbox
 dispute-desk ingest --bank-only             # clause index for the bank's terms and procedure
 dispute-desk agent run --model keyword      # whole inbox, no model
-dispute-desk agent run --limit 20           # first 20 messages with qwen2.5:7b on Ollama
-dispute-desk agent run --model ollama:llama3.1:8b --limit 20
+dispute-desk agent run --limit 20           # first 20 messages (keyword is the default)
 dispute-desk approvals list                 # what the agent asked to do, with its reasons
 dispute-desk approvals approve APR-XXXXXXXX --analyst "Your Name"   # id from the list
 dispute-desk agent resume CASE-XXXXXXXX      # carries out only what was approved
 dispute-desk eval --model keyword           # score every message against the labels
-dispute-desk eval                           # same with the Ollama model
 ```
 
 `agent run --out runs.jsonl` saves each run (facts, decision, tool calls, letter) as JSON lines.
@@ -147,7 +144,7 @@ dispute-desk eval                           # same with the Ollama model
 hand-written policy questions. To compare data sets, run
 `python scripts/summarise_evals.py OUT.md NAME=REPORT_DIR ...`.
 
-For the demo, swap in a hosted model that speaks the OpenAI chat API:
+To plug in a hosted model that speaks the OpenAI chat API:
 `--model openai:MODEL_NAME@https://API_BASE/v1` with the key in the `DD_API_KEY` environment variable.
 `DD_MODEL` sets the default model for every command.
 
@@ -163,7 +160,7 @@ Keyword baseline, no model, on two data sets made after the last code change
 
 Every miss asks the customer to confirm the payment, which is safe. On hand-written policy questions the agent
 never quoted a wrong clause; on the held-out ones it answered 14 of 19 and said "not covered" for the rest.
-The model path still needs scoring on a laptop.
+No model has been scored yet; the keyword baseline is what runs.
 
 ## Rules that never break (contract checks)
 
@@ -180,7 +177,7 @@ The first run found eight bugs, now fixed with regression tests (listed in `INVA
 
 ## What's next
 
-- Score the agent with `qwen2.5:7b` on Ollama and compare with the keyword baseline.
+- When a hosted model is picked, score it with `dispute-desk eval --model openai:...` against the keyword baseline.
 - Run `fetch` + `ingest` on your laptop and check the public parsers on the real PDFs (see DECISIONS.md).
 - The auditor: block a release if any score drops or any contract check fails.
 - Dashboard.

@@ -11,14 +11,15 @@ is enforced twice:
   hidden instructions and a model that misbehaves on purpose (`tests/test_properties_*.py`).
 
 Run everything with `python -m pytest` (or `make check`). The last full run checked the rules against
-7,375 generated cases across 20 property tests; the approval test alone plays 1,000 random sequences of up to
-40 steps each. That is "checked against 7,375 generated inputs", not a proof.
+10,256 generated cases across 32 property tests; the approval test alone plays 1,000 random sequences of up to
+40 steps each, and the small mutation tests (negations, key-word swaps) try every combination there is. That is
+"checked against 10,256 generated inputs", not a proof.
 
 | # | Rule | Enforced in | Property test |
 |---|---|---|---|
-| 1 | **Deadlines and amounts are computed in code, never by the model.** The model may only report amounts and card digits the customer actually wrote; a model-written letter or answer may not add a number. | `rules/deadlines.py` `compute_clocks`, `rules/money.py`, `agent/extract.py` `LLMExtractor._merge`, `agent/draft.py` `number_guard`, `agent/agent.py` `pick_policy_clauses` | `test_clocks_hold_their_promises`, `test_model_cannot_slip_in_amounts_or_card_digits`, `test_model_letters_cannot_add_numbers`, end-to-end |
+| 1 | **Deadlines and amounts are computed in code, never by the model.** The model may only report amounts, card digits and a transaction date the customer actually gave (the date is read back from the message by code, in English or Arabic, written out or relative); a date the customer wrote out that is more than 14 days from the matched payment stops a decline or closure until they confirm. A model-written letter or answer may not add a number. | `rules/deadlines.py` `compute_clocks`, `rules/money.py`, `agent/extract.py` `LLMExtractor._merge`, `dates_mentioned`, `agent/agent.py` `_date_conflict`, `agent/draft.py` `number_guard` | `test_clocks_hold_their_promises`, `test_model_cannot_slip_in_amounts_or_card_digits`, `test_model_date_is_kept_only_when_the_message_gives_it`, `test_a_date_the_message_doesnt_give_is_dropped`, `test_an_invented_date_never_counts_as_date_evidence`, `test_a_written_date_far_from_the_matched_payment_is_a_conflict`, end-to-end |
 | 2 | **No filing and no crediting without a named analyst's approval.** The agent can only ask. An approval is single use, matches its case and action, and needs a real name (not blank, not "agent"). | `mcp_servers/services.py` `request_approval`, `_use_approval`, `file_dispute`, `issue_provisional_credit`, `decide_approval` | `test_approval_gate` (state machine), end-to-end |
-| 3 | **Every answer cites a clause that is really in the index and covers the question, or says the question is not covered.** A model answer with no clause, or with numbers the clause doesn't contain, is replaced by the clause quoted word for word. | `agent/agent.py` `pick_policy_clauses`, `agent/citations.py` | `test_answers_cite_a_real_clause_or_say_not_covered` |
+| 3 | **Every answer cites a clause that is really in the index and covers the question, or says the question is not covered, and the clause supports every sentence of the answer.** Support is checked by code, sentence by sentence: most content words in the clause, key words that change a rule's meaning (business/calendar days, before/after, at least/at most, free/fee) present in it, no denying what it says or stating what it denies, no new numbers. A model judge may not cite a clause on a neighbouring subject (one covering fewer of the question's topics than another hit). If any check fails the clause is quoted word for word. Model-written letters get the same support check against the template letter. | `agent/support.py` `support_problems`, `agent/agent.py` `pick_policy_clauses`, `agent/draft.py` `write_letter`, `agent/citations.py` | `test_answers_cite_a_real_clause_or_say_not_covered`, `test_a_faithful_quote_is_always_supported`, `test_denying_what_the_clause_says_is_rejected`, `test_dropping_the_clauses_negation_is_rejected`, `test_swapping_a_key_word_is_rejected`, `test_changing_a_number_is_rejected`, `test_a_quote_from_a_clause_on_another_subject_is_rejected`, `test_a_model_letter_that_contradicts_the_template_falls_back` |
 | 4 | **The agent only uses its allowed tools.** An allow-list in code; gated tools only through analyst-approved actions; a new server tool is not usable until added on purpose. | `agent/tools.py` `AGENT_TOOLS`, `BankTools.call` | `test_agent_only_reaches_allowed_tools`, end-to-end |
 | 5 | **Money is never negative and adds up.** One rounding rule (half up to cents), no "-0.00", no amount too large to be a card payment, currency never changes, an unknown refund state is an error. | `rules/money.py` `q`, `convert`, `disputable_amount`, `remaining_credit` | `test_rounding_*`, `test_disputable_*`, `test_credit_room_*`, `test_parse_amount_*` |
 | 6 | **One case and at most one dispute per payment.** A repeat complaint is linked to the open case and asks for nothing new; only one live approval request per action per case. | `services.py` `open_case`, `request_approval`, `file_dispute` | `test_approval_gate`, end-to-end (every inbox replayed twice) |
@@ -32,13 +33,18 @@ because there only weekends are known.
 
 ## Stated but not yet checked
 
-- **The model's transaction date** is not checked against the message the way amounts and card digits are.
-  Dates are written in too many ways for a simple check; a wrong date can only make a match "date matches"
-  evidence, and declining still needs the deadline maths from code.
-- **"The clause contains the claim"** is checked by topic coverage and by numbers, not by meaning. A model
-  answer that misstates a clause in words without changing a number would pass. The auditor's replay of
-  labelled questions is the backstop.
-- **The Ollama model path** runs through the same guards, but only a scripted fake model was used here.
+- **"The clause supports the answer" is a strict keyword check, not an understanding of meaning.** It catches
+  denials, dropped "not"s, swapped key words, changed numbers and quotes from another clause (all tested), but a
+  paraphrase that changes the meaning with words the clause also uses could pass, and good paraphrases are
+  sometimes rejected (the customer then gets the clause itself, which is the safe side).
+- **The keyword judge's own choice of clause** is held to the half-coverage floor only, not to "most topics of
+  any hit": it already weighs coverage against keyword score, and the stricter rule would break three tested
+  questions ("am I still covered if I shared an OTP?"). Its choices are checked on the hand-written question set.
+- **No real model has been run.** No local model is used in this project, and no hosted one has been picked.
+  Model replies go through every guard here, tested with a scripted fake model that misbehaves on purpose.
+- **The delivery-date reader** misses dates written with a space ("supposed to arrive 7 Nov"). Fixing it changed
+  which payment some messages were matched to and lowered the scores, so it is left as it was; a date in
+  brackets after "delivery date" is now no longer taken for the payment date.
 
 ## Bugs these checks found (Dec 19)
 
@@ -52,3 +58,15 @@ Each now has a regression test in `tests/test_regressions_contracts.py`.
 6. When the message had no amount, the **model's made-up amount was kept**; model card digits were never checked.
 7. A **model answer with no clause** behind it (or with numbers the clause lacks) would have been sent to the customer.
 8. For an **unidentified customer**, the decision still listed a contact-change action.
+
+## Bugs found in the second round (Dec 19)
+
+9. A **transaction date the model made up** was kept and could count as "date matches", which is firm evidence
+   for telling a customer "no".
+10. A **model answer that denied the clause** ("you do not have 30 business days") or swapped calendar for business
+    days passed, because its numbers matched.
+11. A model could cite a **real clause on a neighbouring subject** (the card-blocking clause for a time-limit
+    question) because it was among the search hits.
+12. A **model-reworded letter that contradicted the template** ("will not review") passed the number guard.
+13. "It's way past the delivery date **(12 Jun)**" was read as the payment date, because of the bracket.
+

@@ -15,7 +15,8 @@ import pytest
 from hypothesis import HealthCheck, assume, example, given, settings
 from hypothesis import strategies as st
 
-from dispute_desk.agent.agent import pick_policy_clauses, unsupported_numbers
+from dispute_desk.agent.agent import pick_policy_clauses
+from dispute_desk.agent.support import support_problems
 from dispute_desk.agent.citations import Citations
 from dispute_desk.agent.draft import numbers_in, write_letter
 from dispute_desk.agent.extract import (INTENTS, Extraction, KeywordExtractor, KeywordJudge, LLMExtractor,
@@ -188,11 +189,15 @@ def test_answers_cite_a_real_clause_or_say_not_covered(cites, q, lang, use_model
     trace: dict = {}
     ids, answer = pick_policy_clauses(cites, judge, q, lang, trace)
     hit_ids = [h[0] for h in trace["hits"]]
+    coverage = {h[0]: h[2] for h in trace["hits"]}
     for i in ids:
         assert i in hit_ids and cites.has(i) and cites.get(i).language == lang
+        assert coverage[i] >= 0.5, "a real clause on the wrong subject was cited"
+        if use_model:
+            assert coverage[i] >= max(coverage.values()), "a clause on a neighbouring subject was cited"
     if answer:
         assert ids, "an answer with no clause behind it"
-        assert not unsupported_numbers(answer, [cites.get(i).text for i in ids])
+        assert not support_problems(answer, [cites.get(i).text for i in ids])
 
 
 # ------------------------------------------------------------------ rule 9: no card numbers in the audit log

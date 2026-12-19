@@ -266,6 +266,10 @@ def write_letter(decision: Decision, sheet: dict, lang: str, citations: list[Cit
     except ModelError as e:
         return template, "template", [f"model letter failed: {e}"]
     problems = number_guard(text, sheet, citations)
+    if text and not problems:
+        # beyond numbers: every sentence must be backed by the template letter, the fact sheet or the clauses
+        from .support import support_problems
+        problems = support_problems(text, [template, *map(str, sheet.values()), *(c.text for c in citations)])
     if problems or not text:
         return template, "template", ["model letter rejected by number guard: " + "; ".join(problems[:3])]
     return text, model.name, []

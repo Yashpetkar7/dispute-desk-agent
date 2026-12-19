@@ -96,4 +96,18 @@ Short notes on choices made in week 1, and what still needs checking.
     rather than silently ignored.
 31. **Holiday table years.** Business-day clocks warn when they fall outside 2026-2027, the years
     `uae_holidays.json` covers.
+32. **The model's transaction date is read back from the message.** `dates_mentioned` lists every date or range
+    the message gives (ISO, day/month either way round, English or Arabic month names, weekdays, relative words,
+    Western or Arabic digits). A model date outside them is dropped for the code's own reading.
+33. **A written date far from the matched payment stops a "no".** If the customer wrote out a calendar date more
+    than 14 days from the payment the code matched, a decline or closure becomes a question to the customer.
+    Relative words are left out of this check because they often date something else ("refund promised last week").
+34. **Clause support is checked in code (`agent/support.py`).** Sentence by sentence: content words, key words,
+    negation (scoped to the words after it, and the yes/no of the clause sentence it restates) and numbers. It
+    errs towards rejecting a good paraphrase rather than passing a wrong one. Applied to model policy answers and
+    model-reworded letters.
+35. **A model judge must cite the clause covering the most topics.** The keyword judge keeps its own tested rule.
+36. **No local models.** Yash doesn't run Ollama or any local model (his rule, Dec 19). The Ollama backend and
+    every setup step for it were removed; `keyword` is the default; `make_model` refuses an `ollama:` spec. A
+    hosted model plugs in as `openai:MODEL@URL` once he picks one.
 

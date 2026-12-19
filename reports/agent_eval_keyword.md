@@ -88,8 +88,8 @@ Compared with the code before the clause fix, no case on any of these seven data
 
 - This is the **keyword baseline, with no model**. It was written knowing how the synthetic messages are built,
   so on template-like text it is close to a best case. Real customer messages will be messier.
-- **The Ollama model path has not been scored**: there is no Ollama in the build container. Run
-  `dispute-desk eval` on a laptop with `qwen2.5:7b` pulled to get those numbers.
+- **No model has been scored.** Local models are not used in this project (Dec 19); when a hosted model is
+  picked, `dispute-desk eval --model openai:MODEL@URL` gives its numbers.
 - **Policy questions in everyday wording** still miss about 1 in 4 on the held-out set. Every such miss says
   "not covered" and hands the question to a colleague; none quotes a wrong clause.
 - Some deadline rules are still marked secondary or to-verify in `dispute-desk rules`, so a passing deadline

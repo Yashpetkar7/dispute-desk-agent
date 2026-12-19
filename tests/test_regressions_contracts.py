@@ -147,3 +147,62 @@ def test_model_answer_with_numbers_the_clause_lacks_is_not_sent(cites):
     ids, answer = pick_policy_clauses(cites, _judge(True, "You will get AED 5000 back within 2 days."),
                                       "How long do I have to report a fraudulent payment?", "en")
     assert ids and answer is None  # the clause is quoted word for word instead
+
+
+# ------------------------------------------------------------------ Dec 19, second round
+
+def test_model_date_not_in_the_message_is_dropped():
+    ex = _extract("I never got my order from Desert Gadgets", txn_date="2026-11-20")
+    assert ex.txn_date is None  # before: the made-up date was kept and could count as "date matches" evidence
+
+
+def test_model_date_the_customer_wrote_is_kept():
+    assert _extract("I paid Desert Gadgets on 20 Nov and never got it", txn_date="2026-11-20").txn_date == "2026-11-20"
+    assert _extract("دفعت في ٢٠ نوفمبر ولم يصل الطلب", txn_date="2026-11-20").txn_date == "2026-11-20"
+
+
+def test_written_date_far_from_the_matched_payment_stops_a_no():
+    from dispute_desk.agent.agent import _date_conflict
+    ex = Extraction(intent="not_received", txn_date="2026-11-20")
+    conflict = _date_conflict(ex, {"post_date": "2026-08-02"}, "I paid on 20 Nov", date(2026, 12, 1))
+    assert conflict  # before: a refund on an August payment could close a complaint about a November one
+    f = Facts(customer={"customer_id": "C1"}, match_confidence="high", match_evidence=["exact amount"],
+              evidence_conflict=conflict,
+              txn={"txn_id": "T1", "card_id": "K1", "currency": "AED", "billing_amount_aed": "100.00", "dcc": False,
+                   "entry_mode": "ecom", "scheme": "visa", "expected_delivery": None, "post_date": "2026-08-02"},
+              deadlines={"scheme_in_window": True, "premature": False, "urgent": False, "scheme_days_left": 50,
+                         "cbuae_reported_in_time": None, "deadlines": {"scheme_filing": {"due": "2026-11-30"}}},
+              amount={"refunded_posted": "100.00", "refunded_pending": "0", "disputable": "0.00", "currency": "AED"})
+    assert decide(ex, f).outcome == "ask_customer"
+
+
+def test_model_answer_that_denies_the_clause_is_not_sent(cites):
+    ids, answer = pick_policy_clauses(cites, _judge(True, "You do not have 30 business days to report it."),
+                                      "How long do I have to report a fraudulent payment?", "en")
+    assert ids and answer is None  # before: same numbers as the clause, so it went through
+
+
+def test_model_answer_with_calendar_for_business_days_is_not_sent(cites):
+    ids, answer = pick_policy_clauses(cites, _judge(True, "You have at least 30 calendar days to report it."),
+                                      "How long do I have to report a fraudulent payment?", "en")
+    assert ids and answer is None
+
+
+def test_clause_on_a_neighbouring_subject_is_dropped(cites):
+    def reply(msgs):  # the model cites the card-blocking clause for a time-limit question
+        return json.dumps({"answering_clause_ids": ["db_card_terms::DB-CT 7.3"],
+                           "answer": "We will block the card straight away."})
+    ids, answer = pick_policy_clauses(cites, LLMJudge(ScriptedModel(reply)),
+                                      "How long do I have to report a fraudulent payment?", "en")
+    assert ids == [] and answer is None  # before: a real clause, in the hits, so it was accepted
+
+
+def test_model_letter_that_contradicts_the_template_is_not_sent():
+    from dispute_desk.agent.draft import template_letter, write_letter
+    from dispute_desk.agent.policy import Decision
+    sheet = {"case": "CASE-ABC123", "merchant": "Desert Gadgets", "final_response": "12 January 2027"}
+    d = Decision("handoff_out_of_scope", "other")
+    template = template_letter(d, sheet, "en")
+    bad = template.replace("will review", "will not review")
+    text, source, _ = write_letter(d, sheet, "en", [], ScriptedModel([bad]))
+    assert source == "template" and text == template  # before: no new numbers, so it was sent

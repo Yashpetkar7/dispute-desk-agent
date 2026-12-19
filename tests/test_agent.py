@@ -73,7 +73,9 @@ def test_gated_tools_are_not_in_the_agent_belt(db_copy):
 
 def test_keyword_is_the_only_spec_without_a_model():
     assert make_model("keyword") is None
-    assert make_model("ollama:qwen2.5:7b").name == "ollama:qwen2.5:7b"
+    assert make_model(None) is None or __import__("os").environ.get("DD_MODEL")  # keyword is the default
+    with pytest.raises(ValueError):
+        make_model("ollama:qwen2.5:7b")  # local models are never run in this project
 
 
 # ------------------------------------------------------------------ flow 1: unauthorised online purchase

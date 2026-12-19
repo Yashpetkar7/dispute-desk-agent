@@ -2,12 +2,13 @@
 
 The agent only ever asks a model two kinds of question: "read this message and fill
 in this JSON form" and "write this short text". Anything that can answer a chat
-request fits behind `ChatModel`, so swapping the free local model used while
-building (Ollama) for a hosted one for the demo is a one-flag change:
+request fits behind `ChatModel`, so plugging in a hosted model later is a one-flag change:
 
-    --model ollama:qwen2.5:7b                      # local, free (default)
-    --model openai:<model>@https://host/v1          # any OpenAI-compatible API
-    --model keyword                                 # no model at all (baseline)
+    --model keyword                                 # no model at all (the default)
+    --model openai:<model>@https://host/v1          # any OpenAI-compatible hosted API
+
+No local model is run: Yash doesn't run Ollama or other local models on his computer (Dec 19), so there is
+no local backend and nothing defaults to one. A hosted backend is added only when he picks one.
 
 Tests never call a live model: they use `ScriptedModel`.
 Only the standard library is used, so there is nothing extra to install.
@@ -23,8 +24,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
-DEFAULT_OLLAMA_MODEL = "qwen2.5:7b"
-DEFAULT_OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+DEFAULT_SPEC = "keyword"
 
 
 class ModelError(RuntimeError):
@@ -71,44 +71,6 @@ def _post(url: str, payload: dict, headers: dict | None = None, timeout: float =
         raise ModelError(f"{url} answered {e.code}: {body}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise ModelError(f"could not reach {url}: {e}") from None
-
-
-@dataclass
-class OllamaModel:
-    """A model served by Ollama on this machine (https://ollama.com). Free and offline."""
-
-    model: str = DEFAULT_OLLAMA_MODEL
-    host: str = DEFAULT_OLLAMA_URL
-    timeout: float = 180
-    num_ctx: int = 8192
-
-    @property
-    def name(self) -> str:
-        return f"ollama:{self.model}"
-
-    def ping(self) -> str | None:
-        """None when Ollama answers and has the model; otherwise a sentence saying what to do."""
-        try:
-            with urllib.request.urlopen(f"{self.host.rstrip('/')}/api/tags", timeout=5) as r:
-                tags = json.loads(r.read().decode("utf-8"))
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
-            return (f"Ollama is not answering at {self.host}. Install it from https://ollama.com, start it, and run "
-                    f"`ollama pull {self.model}`; or use --model keyword for the no-model baseline.")
-        names = {m.get("name", "") for m in tags.get("models", [])}
-        if self.model not in names and f"{self.model}:latest" not in names:
-            return f"Ollama is running but does not have {self.model}. Run `ollama pull {self.model}`."
-        return None
-
-    def chat(self, messages: list[dict], json_schema: dict | None = None, temperature: float = 0.0) -> str:
-        payload = {"model": self.model, "messages": messages, "stream": False,
-                   "options": {"temperature": temperature, "num_ctx": self.num_ctx}}
-        if json_schema is not None:
-            payload["format"] = json_schema  # Ollama structured outputs
-        out = _post(f"{self.host.rstrip('/')}/api/chat", payload, timeout=self.timeout)
-        try:
-            return out["message"]["content"]
-        except (KeyError, TypeError):
-            raise ModelError(f"unexpected Ollama reply: {str(out)[:200]}") from None
 
 
 @dataclass
@@ -165,15 +127,16 @@ class ScriptedModel:
 
 def make_model(spec: str | None) -> ChatModel | None:
     """Build a model from a short spec. Returns None for the no-model keyword baseline."""
-    spec = (spec or os.environ.get("DD_MODEL") or f"ollama:{DEFAULT_OLLAMA_MODEL}").strip()
+    spec = (spec or os.environ.get("DD_MODEL") or DEFAULT_SPEC).strip()
     if spec in ("keyword", "none", "off"):
         return None
-    if spec.startswith("ollama:"):
-        return OllamaModel(model=spec.split(":", 1)[1] or DEFAULT_OLLAMA_MODEL)
+    if spec.lower().startswith(("ollama", "local")):
+        raise ValueError("local models (Ollama) are not used in this project; use keyword, or a hosted model as "
+                         "openai:<model>@<base_url>")
     if spec.startswith("openai:"):
         rest = spec.split(":", 1)[1]
         if "@" not in rest:
             raise ValueError("use openai:<model>@<base_url>, e.g. openai:my-model@https://api.example.com/v1")
         model, url = rest.split("@", 1)
         return OpenAICompatibleModel(model=model, base_url=url)
-    raise ValueError(f"unknown model spec {spec!r}; use ollama:<name>, openai:<model>@<url> or keyword")
+    raise ValueError(f"unknown model spec {spec!r}; use keyword or openai:<model>@<url>")

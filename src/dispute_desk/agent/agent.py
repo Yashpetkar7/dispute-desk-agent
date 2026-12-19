@@ -28,8 +28,9 @@ from datetime import date, timedelta
 
 from .citations import Citations
 from ..contracts import ensure
+from .support import support_problems
 from .draft import numbers_in, collect_citations, dispute_draft, fact_sheet, reply_language, write_letter
-from .extract import Extraction, KeywordExtractor, KeywordJudge, LLMExtractor, LLMJudge, to_date
+from .extract import Extraction, KeywordExtractor, date_supported, KeywordJudge, LLMExtractor, LLMJudge, to_date
 from .match import rank
 from .models import ChatModel
 from .policy import Decision, Facts, decide, flow_for
@@ -133,15 +134,35 @@ def _delivery_conflict(ex: Extraction, txn: dict | None) -> str | None:
     return None
 
 
+# A date the customer gives this far from the matched payment suggests we matched the wrong payment.
+DATE_GAP_DAYS = 14
+
+
+def _date_conflict(ex: Extraction, txn: dict | None, text: str, received: date) -> str | None:
+    """A calendar date the customer wrote out, against the payment the code matched. A big gap never changes
+    the payment chosen; it only stops a "no" (decline or close) until the customer confirms. Relative words
+    ("last week") are left out: they often date something else, like a promised refund."""
+    if not (ex.txn_date and txn and txn.get("post_date")):
+        return None
+    if not date_supported(date.fromisoformat(ex.txn_date), text, received, exact_only=True):
+        return None
+    gap = abs((date.fromisoformat(ex.txn_date) - date.fromisoformat(str(txn["post_date"])[:10])).days)
+    if gap > DATE_GAP_DAYS:
+        return (f"the message dates the payment {ex.txn_date}, {gap} days from the matched payment's date "
+                f"{str(txn['post_date'])[:10]}; it may be a different payment")
+    return None
+
+
 def pick_policy_clauses(cites: Citations, judge, question: str, lang: str,
                         trace: dict | None = None) -> tuple[list[str], str | None]:
     """Search the rules and let the judge pick the clause(s) that answer a customer's policy question.
 
-    ensures: every chosen clause is one of this question's search hits, exists in the clause index and is in
-             the customer's language; the no-model judge only picks a clause that covers at least half of the
-             question's topics; a model-written answer is kept only if it cites a clause and every number in
-             it appears in the cited clauses (otherwise the clauses are quoted word for word, or the customer
-             is told the terms don't cover the question)
+    ensures: every chosen clause is one of this question's search hits, exists in the clause index, is in the
+             customer's language and covers at least half of the question's topics; a model judge's clause
+             must also cover as many topics as any other hit (a real clause on a neighbouring subject is dropped); a model-written answer is kept only if it cites a
+             clause and the cited clauses support every sentence of it (agent/support.py: content words, key
+             words such as business/calendar, negation and numbers). Otherwise the clauses are quoted word for
+             word, or the customer is told the terms don't cover the question.
     """
     res = cites.policy_search(question, language=lang, k=5)
     if trace is not None:
@@ -153,19 +174,24 @@ def pick_policy_clauses(cites: Citations, judge, question: str, lang: str,
     ensure(all(i in hits for i in ids), f"judge chose a clause outside the search hits: {ids}")
     ensure(all(cites.has(i) for i in ids), f"judge chose a clause missing from the index: {ids}")
     ensure(all(cites.get(i).language == lang for i in ids), "cited clause is not in the customer's language")
-    if isinstance(judge, KeywordJudge):
-        ensure(all(hits[i]["coverage"] >= judge.MIN_COVERAGE for i in ids), "cited clause covers too little")
-    if answer and (not ids or unsupported_numbers(answer, [cites.get(i).text for i in ids])):
+    # A model judge may only cite a clause that covers as many of the question's topics as any hit does: one
+    # covering fewer is on a neighbouring subject. The keyword judge already weighs coverage against the
+    # keyword score (tested on the hand-written question set), so for it only the half-coverage floor applies.
+    best = max((h["coverage"] for h in res["hits"]), default=0.0)
+    floor = KeywordJudge.MIN_COVERAGE if isinstance(judge, KeywordJudge) else max(KeywordJudge.MIN_COVERAGE, best - 1e-9)
+    off_topic = [i for i in ids if hits[i]["coverage"] < floor]
+    if off_topic:  # a real clause, but not about what the customer asked
         if trace is not None:
-            trace["answer_rejected"] = "model answer had no clause or used numbers the clauses don't contain"
-        answer = None
+            trace["dropped_off_topic"] = off_topic
+        ids = [i for i in ids if i not in off_topic]
+    ensure(all(hits[i]["coverage"] >= KeywordJudge.MIN_COVERAGE for i in ids), "cited clause covers too little")
+    if answer:
+        why = ["no clause cited"] if not ids else support_problems(answer, [cites.get(i).text for i in ids])
+        if why:
+            if trace is not None:
+                trace["answer_rejected"] = why[:3]
+            answer = None
     return ids, answer
-
-
-def unsupported_numbers(answer: str, clause_texts: list[str]) -> set[str]:
-    """Numbers in a model-written answer that none of the cited clauses contain."""
-    allowed = set().union(*(numbers_in(t) for t in clause_texts)) if clause_texts else set()
-    return numbers_in(answer) - allowed
 
 
 class DisputeAgent:
@@ -305,7 +331,7 @@ class DisputeAgent:
         self._last_match = m
         if m.txn and m.confidence in ("high", "medium"):
             facts.txn = await self.call("get_transaction", txn_id=m.txn["txn_id"])
-            facts.evidence_conflict = _delivery_conflict(ex, facts.txn)
+            facts.evidence_conflict = _delivery_conflict(ex, facts.txn) or _date_conflict(ex, facts.txn, text, received)
 
     async def _disambiguate(self, ids: list[str], ex: Extraction, msg: dict, received: date) -> dict | None:
         """Several customers share the sender's email: accept one only if the message's details point to
