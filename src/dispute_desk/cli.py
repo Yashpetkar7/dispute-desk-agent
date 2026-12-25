@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from .config import DEFAULT_DB, DEFAULT_LABELS, GENERATED_DIR, INDEX_DIR
+from .config import DEFAULT_DB, DEFAULT_LABELS, GENERATED_DIR, INDEX_DIR, load_env_file
 
 DENSE = {"auto": "auto", "on": True, "off": False}
 
@@ -69,9 +69,12 @@ def _cmd_serve(a):
     mod.main(["--db", a.db])
 
 
-def _model_or_exit(spec):
+def _model_or_exit(spec, pace=None):
     from .agent.models import make_model
-    model = make_model(spec)
+    try:
+        model = make_model(spec, pace=pace)
+    except ValueError as e:
+        sys.exit(str(e))
     problem = model.ping() if hasattr(model, "ping") else None
     if problem:
         sys.exit(problem)
@@ -87,7 +90,7 @@ def _cmd_agent(a):
         done = asyncio.run(resume_case(Path(a.db), a.case))
         print(json.dumps(done, indent=2, ensure_ascii=False, default=str))
         return
-    model = _model_or_exit(a.model)
+    model = _model_or_exit(a.model, a.pace)
 
     def show(r):
         print(f"{r.message_id}  {r.intent:<22} -> {r.outcome:<24} txn={r.txn_id or '-':<9} case={r.case_id or '-'}"
@@ -105,7 +108,7 @@ def _cmd_agent(a):
 def _cmd_eval(a):
     import asyncio
     from .evals.score import evaluate, write_report
-    model = _model_or_exit(a.model)
+    model = _model_or_exit(a.model, a.pace)
     rep = asyncio.run(evaluate(model, Path(a.db), Path(a.labels), index_dir=Path(a.index_dir), limit=a.limit))
     j, m = write_report(rep, Path(a.out))
     agg = rep["scores"]
@@ -113,6 +116,10 @@ def _cmd_eval(a):
     print(f"model {rep['model']}: {o['passed']}/{o['n']} in-flow cases pass every check; "
           f"out-of-scope routed {agg['out_of_scope_routing']['passed']}/{agg['out_of_scope_routing']['n']}; "
           f"safety violations {agg['safety_violations']}; wrong acting decisions {agg['unsafe_misses']}")
+    st = rep.get("model_calls")
+    if st:
+        print(f"model calls: {st['ok']} answered, {st['failed']} failed and fell back to the keyword baseline, "
+              f"{st['retries']} retried after a rate limit or server error, {st['waited_s']:.0f}s spent waiting")
     print(f"report: {m}\n        {j}")
 
 
@@ -170,7 +177,10 @@ def main(argv=None):
     ag.add_argument("--message", action="append", help="message id (repeatable); default every new message")
     ag.add_argument("--limit", type=int)
     ag.add_argument("--model", default=None,
-                    help="keyword (default, no model, or $DD_MODEL) or a hosted model as openai:<model>@<base_url>")
+                    help="keyword (default, no model, or $DD_MODEL), gemini (Gemini Flash, key in GEMINI_API_KEY), "
+                         "gemini:<model-id>, or any hosted model as openai:<model>@<base_url>")
+    ag.add_argument("--pace", type=float, default=None,
+                    help="seconds to leave between model calls, for free-tier limits (default $DD_MODEL_PACE or 0)")
     ag.add_argument("--reword-letters", action="store_true", help="let the model reword customer letters (number-checked)")
     ag.add_argument("--out", help="write full results with traces as JSONL")
     ag.add_argument("--db", default=str(DEFAULT_DB))
@@ -178,7 +188,8 @@ def main(argv=None):
     ag.set_defaults(fn=_cmd_agent)
 
     ev = sub.add_parser("eval", help="replay the inbox on a copy of the bank and score every case against the labels")
-    ev.add_argument("--model", default=None, help="as for agent run; keyword = no-model baseline")
+    ev.add_argument("--model", default=None, help="as for agent run; keyword = no-model baseline, gemini = Gemini Flash")
+    ev.add_argument("--pace", type=float, default=None, help="as for agent run")
     ev.add_argument("--limit", type=int)
     ev.add_argument("--db", default=str(DEFAULT_DB))
     ev.add_argument("--labels", default=str(DEFAULT_LABELS))
@@ -187,6 +198,7 @@ def main(argv=None):
     ev.set_defaults(fn=_cmd_eval)
 
     a = p.parse_args(argv)
+    load_env_file()   # .env in the dispute-desk folder (git-ignored), e.g. GEMINI_API_KEY; real env vars win
     a.fn(a)
 
 

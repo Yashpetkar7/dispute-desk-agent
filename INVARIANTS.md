@@ -40,8 +40,9 @@ because there only weekends are known.
 - **The keyword judge's own choice of clause** is held to the half-coverage floor only, not to "most topics of
   any hit": it already weighs coverage against keyword score, and the stricter rule would break three tested
   questions ("am I still covered if I shared an OTP?"). Its choices are checked on the hand-written question set.
-- **No real model has been run.** No local model is used in this project, and no hosted one has been picked.
-  Model replies go through every guard here, tested with a scripted fake model that misbehaves on purpose.
+- **No real model has been run yet.** No local model is used in this project. Gemini Flash is wired in
+  (Dec 25) and tested with a mocked HTTP layer, but has not been scored on a real key. Model replies go through
+  every guard here, tested with a scripted fake model that misbehaves on purpose.
 - **The delivery-date reader** misses dates written with a space ("supposed to arrive 7 Nov"). Fixing it changed
   which payment some messages were matched to and lowered the scores, so it is left as it was; a date in
   brackets after "delivery date" is now no longer taken for the payment date.

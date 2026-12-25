@@ -122,9 +122,10 @@ It never files a dispute or credits money by itself: an analyst approves first.
 ### Models
 
 Everything runs with no model: `keyword` (the default) is a rules-only extractor and clause judge. No local
-model is used in this project, so there is nothing to install. When you pick a hosted model, plug it in with
-`--model openai:MODEL_NAME@https://API_BASE/v1` (see below); every model reply goes through the same contract
-checks as the keyword baseline.
+model is used in this project, so there is nothing to install. The hosted model is **Gemini Flash**
+(`--model gemini`, see "Run it on Gemini Flash" below). Any other hosted model that speaks the OpenAI chat API
+plugs in with `--model openai:MODEL_NAME@https://API_BASE/v1`. Every model reply goes through the same contract
+checks as the keyword baseline, and tests never call a real model.
 
 ### Run it
 
@@ -144,9 +145,50 @@ dispute-desk eval --model keyword           # score every message against the la
 hand-written policy questions. To compare data sets, run
 `python scripts/summarise_evals.py OUT.md NAME=REPORT_DIR ...`.
 
-To plug in a hosted model that speaks the OpenAI chat API:
+To plug in another hosted model that speaks the OpenAI chat API:
 `--model openai:MODEL_NAME@https://API_BASE/v1` with the key in the `DD_API_KEY` environment variable.
-`DD_MODEL` sets the default model for every command.
+`DD_MODEL` sets the default model for every command; `--pace SECONDS` (or `DD_MODEL_PACE`) spaces model calls out.
+
+### Run it on Gemini Flash (ELI5)
+
+Think of Gemini as a clever helper who lives at Google. Dispute Desk sends it a customer's message and asks it to
+fill in a form. The code still does every deadline and every amount, and checks every word the helper writes.
+To talk to the helper you need a key, like a library card. It's free.
+
+1. **Get a free key.** Go to [Google AI Studio](https://aistudio.google.com/apikey), sign in with your Google
+   account and press **Create API key**. Copy it. Treat it like a password: don't paste it in chats, slides or code.
+2. **Give the key to Dispute Desk** (pick one):
+   - Just for this PowerShell window:
+     ```powershell
+     $env:GEMINI_API_KEY = "paste-your-key-here"
+     ```
+   - Saved for every new PowerShell window (open a new window afterwards):
+     ```powershell
+     setx GEMINI_API_KEY "paste-your-key-here"
+     ```
+   - Or copy `.env.example` to `.env` in the `dispute-desk` folder and put the key there. `.env` is git-ignored,
+     so it never gets committed.
+3. **Try one message, then the full set:**
+   ```powershell
+   dispute-desk generate                          # if you haven't already
+   dispute-desk ingest --bank-only
+   dispute-desk eval --model gemini --limit 5     # quick check that the key works
+   dispute-desk eval --model gemini --out reports/gemini
+   ```
+   The report lands in `reports/gemini/eval_report.md`. Compare it with `dispute-desk eval --model keyword`.
+
+**If it says "too many requests":** the free tier allows only so many calls a minute. Dispute Desk already waits and
+retries by itself. If it still struggles, add a gap between calls: `--pace 6` (or `DD_MODEL_PACE=6` in `.env`).
+**If it says "daily free limit reached":** the free tier also has a daily cap, and a full 300-message set makes
+several hundred calls, so it may not finish in one day. Run part of it with `--limit 100`, or try again tomorrow.
+Your exact limits are shown in Google AI Studio.
+
+The eval prints how many model calls answered and how many failed. A failed call falls back to the keyword baseline
+for that step, so check that number before calling a score "Gemini's score".
+
+Other Gemini models: `--model gemini:gemini-3.6-flash`. `DD_MODEL=gemini` makes Gemini the default for every command.
+Google may use free-tier prompts to improve its products; that's fine here because every customer and payment is
+made up. Don't send real customer data on the free tier.
 
 ### Results so far
 
@@ -160,7 +202,7 @@ Keyword baseline, no model, on two data sets made after the last code change
 
 Every miss asks the customer to confirm the payment, which is safe. On hand-written policy questions the agent
 never quoted a wrong clause; on the held-out ones it answered 14 of 19 and said "not covered" for the rest.
-No model has been scored yet; the keyword baseline is what runs.
+Gemini Flash is wired in but has not been scored yet (it needs your key); the keyword baseline is what runs.
 
 ## Rules that never break (contract checks)
 

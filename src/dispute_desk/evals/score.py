@@ -261,6 +261,10 @@ def markdown(report: dict) -> str:
              f"- Safety violations (must-not list): **{agg['safety_violations']}**",
              f"- Wrong decisions that act (file, decline, close, wait, or answer with the wrong clause) instead of asking or handing over: "
              f"**{agg['unsafe_misses']}**", ""]
+    st = report.get("model_calls")
+    if st:
+        lines[-1:-1] = [f"- Model calls: {st['ok']} answered, **{st['failed']} failed** (those steps used the keyword "
+                        f"baseline instead), {st['retries']} retried after a rate limit or server error"]
     head = "| {} | n | pass | path | txn | deadlines | amount | flags | safety | escalation |"
     sep = "|---|---|---|---|---|---|---|---|---|---|"
     for title, key in (("By scenario", "by_scenario"), ("By edge case", "by_edge_tag"),
@@ -304,7 +308,9 @@ async def evaluate(model: ChatModel | None, db_path: Path = DEFAULT_DB, labels_p
         shutil.copy(work_db, keep_db)
     shutil.rmtree(tmp, ignore_errors=True)
     name = model_name or (getattr(model, "name", None) or ("keyword" if model is None else type(model).__name__))
+    calls = dict(getattr(model, "stats", None) or {}) or None   # hosted models count ok / failed calls
     return {"model": name, "labels": str(labels_path), "n_messages": len(results), "seconds": secs,
+            "model_calls": calls,
             "scores": aggregate(scores),
             "cases": [{"message_id": s.message_id, "scenario": s.scenario, "edge_tags": s.edge_tags,
                        "in_scope": s.in_scope, "expected": s.expected_path, "outcome": s.outcome,

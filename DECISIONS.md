@@ -110,4 +110,16 @@ Short notes on choices made in week 1, and what still needs checking.
 36. **No local models.** Yash doesn't run Ollama or any local model (his rule, Dec 19). The Ollama backend and
     every setup step for it were removed; `keyword` is the default; `make_model` refuses an `ollama:` spec. A
     hosted model plugs in as `openai:MODEL@URL` once he picks one.
+37. **Gemini Flash is the hosted model (Yash's pick, Dec 25).** `--model gemini` = `gemini-3.8-flash` through Google's
+    OpenAI-compatible endpoint (`generativelanguage.googleapis.com/v1beta/openai`), so it reuses
+    `OpenAICompatibleModel` with no new dependency. The key comes only from `GEMINI_API_KEY` or a git-ignored `.env`;
+    real environment variables win over `.env`, and the key is never written to a file, log, report or error.
+38. **Gemini settings.** Temperature is left at Google's default, because Google strongly advises that for Gemini 3
+    models (lower values can loop); determinism comes from the code guards, not the sampler. Thinking is set to
+    `reasoning_effort: low` to keep calls quick and inside free-tier token limits. If the server rejects an optional
+    field (thinking level, JSON mode) with a 400, it is dropped once and the request is sent again without it.
+39. **Free-tier limits.** A 429 or 5xx is retried up to 6 times, waiting what the server asks for (Retry-After header
+    or Google's `retryDelay`), else 2, 4, 8 ... seconds, capped at 60. A daily-quota 429 is not retried. `--pace`
+    spaces calls out. The eval counts model calls answered / failed / retried, because a failed call silently
+    falls back to the keyword baseline for that step and would otherwise inflate a "model" score.
 
