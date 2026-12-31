@@ -1,29 +1,69 @@
-# Dispute Desk: the plan
+Second plan: Dispute Desk at bank level
+=======================================
 
-Made on 31 Dec 2026 from a copy of the code of 26 Dec (commit 3e0e7a5). Your laptop is newer. `preview.html` beside this file shows how it should look. All people and payments in it are made up.
+Made on 31 Dec 2026 from a copy of the code of 26 Dec (commit 3e0e7a5). Your laptop is newer. It replaces the first plan of the same day. `preview.html` beside this file shows how it should look and behave. All people, banks and payments in it are made up, and it uses no bank's name, logo or pages as its own.
 
 ## Build order
 
-1. **Stop two wrong readings.** A small fix, first because these drafts would give the card company the wrong reason. You check it like this: Send "my refund never came" and "it arrived broken". Both now reach a person, and neither draft says the order never arrived.
-2. **Build the new screens.** Shows what the code already does, in the new design. You check it like this: Open the page: the start screen says what it is, and any case walks you through the five jobs, your signature and the bank.
-3. **Split the work into five agents.** This gives control, not cleverness. Each agent holds only the tools for its job, and each can be tested alone. It will not make better decisions by itself. You check it like this: Open Agents: each one lists its own tools, and a test shows an agent being refused a tool that is not its own.
-4. **Add four new kinds: refunds, broken items, cancelled plans, cancelled bookings.** Real customers write about these often, and the misreadings from stage 1 end here. You check it like this: Arjun, Sofia, Viktor and Yara appear on the Desk, and each can be walked through and signed.
-5. **Add three new kinds: charged twice, wrong amount, cash machine.** These need new look-ups in the bank's records, so they come after the first four. You check it like this: Meera, Theo and Samuel appear on the Desk, and each can be walked through and signed.
-6. **Add the edge cases and attack the agents.** Makes the project hard to break, which is its strongest point. You check it like this: Open Auditor: the new attacks are listed with their results next to the 68 old ones.
-7. **What happens after filing: the shop answers back.** Optional and the largest. It completes the story from complaint to final answer. You check it like this: File a dispute in the demo, press "The shop answers", and see the agents weigh the shop's proof before you decide.
+1. **Stop two wrong readings.** "My refund never came" and "it arrived broken" were read as "my order never arrived". You check it like this: Send both messages. Each reaches a person, and neither draft gives the wrong reason. Work: small. Compared with the first plan: Stays as it is. It is running on your laptop now.
+2. **Build the new screens.** The desk, case, signing, agents, connections, checks and record screens, showing only what the code really does today. Every tool call becomes visible. You check it like this: Open a case, press Play, and watch each real tool call. Sign, and see your name on the line. Work: large. Compared with the first plan: Replaces the old stage 2. The simple design is dropped.
+3. **Connections you can swap, behind one door.** Each bank system can run inside the program or at a web address. One door checks every call. A second made-up core banking system proves the swap. You check it like this: Change one line in connections.toml, run the check, and the same 31 messages give the same answers. Then switch the bank off and watch the cases wait. Work: medium. Compared with the first plan: New. This is the MCP stage.
+4. **A team that plans and argues.** Six agents with their own tools. The case manager writes a plan, the challenger argues the shop's side. Then an honest comparison with the single agent. You check it like this: Open Hana's case: the challenger points at the date gap, the investigator looks again, and you see both before you sign. Work: large. Compared with the first plan: Replaces the old stage 3 (five agents). Adds the plan and the challenger.
+5. **Prove every decision.** Replay of any case, old cases as an exam for a new version, a record that shows if a line was changed, and a watch on how people sign. You check it like this: Drag the slider on a finished case. Then change one line in a copy of the record and see it caught. Work: medium. Compared with the first plan: New. Uses the audit you already have.
+6. **Seven new kinds of dispute.** Refund never came, broken, cancelled plan, cancelled booking, charged twice, wrong amount, cash machine. You check it like this: Arjun, Sofia, Viktor, Yara, Meera, Theo and Samuel run for real, and each can be signed. Work: large. Compared with the first plan: Stays. The old stages 4 and 5, now with the challenger's question for each kind.
+7. **Edge cases and harder attacks.** Two problems in one message, half a refund, a holiday on the last day. And attacks through a connector, not only through a customer. You check it like this: Open Checks: the new attacks stand next to the 68 old ones, with their results. Work: medium. Compared with the first plan: Stays, with new attacks on the connections.
+8. **After filing: the shop answers back.** A made-up card company takes the filing, and days later the shop's answer wakes the agents. You check it like this: Press "Ten days later". The shop sends a delivery slip, the challenger and the investigator weigh it, and you choose: accept or go on. Work: large. Compared with the first plan: The old stage 7, now with a made-up card company.
+9. **What a bank's security team asks for.** A short-lived pass for each agent and connector, logs in a common format, and Dispute Desk as a connector for the bank's own assistant. You check it like this: Take an agent's pass away and see its next call refused. Ask a test tool "where is Layla's case?" and get the status only. Work: large. Compared with the first plan: New and optional.
 
-## The agents
+After stage 5 there is a strong demo. Stages 6 to 9 can wait.
 
-Today one dispute agent does jobs 1 to 5 in this order, and the auditor is a second agent. Stage 3 splits the five jobs into five agents. The coordinator that calls them is plain code. The card terms search is a tool of the Rules checker.
+## The agents (stage 4)
 
-- **Reader:** Reads the message and works out what went wrong. Gets: The customer's message. Passes on: What happened, the amount, the dates, and if the card is in danger. Tools today: get_message, find_customer, get_customer. It cannot see payments or change anything.
-- **Investigator:** Finds the exact payment in the bank's records. Gets: What happened, the amount and the dates. Passes on: The payment, its refunds, and any case that is already open. Tools today: search_transactions, get_transaction, find_open_cases, find_waiting, get_case. New tools: find_subscription, find_twin_payments, get_atm_record. It can only look. It changes nothing.
-- **Rules checker:** Works out deadlines and amounts, and picks the next step. Gets: The payment and its refunds. Passes on: The decision, the amount left and the last day to file. Tools today: compute_deadlines, compute_dispute_amount, friendly_fraud_check, card terms search. It cannot open a case or write to anybody.
-- **Case worker:** Blocks the card, opens the case and asks a person to sign. Gets: The decision and the amount. Passes on: A case that waits for a signature. Tools today: block_card, open_case, link_message, add_note, set_priority, request_approval, get_approval, escalate, close_case, request_contact_change, earlier_disputes. New tools: ask_for_proof. It cannot sign, file or pay.
-- **Writer:** Drafts the reply to the customer, in English or Arabic. Gets: The decision and the case. Passes on: A letter that waits for a person to send it. Tools today: draft_letter, save_reply. It cannot send, and it cannot add a number of its own.
-- **Auditor:** Attacks the other five and blocks a release that got worse. Gets: 68 attacks and hundreds of test messages. Passes on: Safe to release, or blocked. Tools today: its own made-up bank for each attack. It never touches a customer's case.
+| Agent | Job | Never | Tools |
+|---|---|---|---|
+| Case manager | Makes a list of what must be found out, hands out the work, and decides the next step. | File, pay, or take money back. | get_customer, find_customer, block_card, request_contact_change, get_message, earlier_disputes, get_case, get_approval, open_case, link_message, add_note, set_priority, escalate, close_case, request_approval, new_messages (new) |
+| Reader | Turns the customer's message into a short form: what happened, how much, when, and if the card is in danger. | Use any tool at all. | none |
+| Investigator | Finds the payment, its refunds and what else the bank knows. Looks again when somebody asks. | Change anything. Every tool it has only looks. | search_transactions, get_transaction, friendly_fraud_check, merchant_history, find_subscription (new), find_twin_payments (new), get_atm_record (new), find_open_cases, find_waiting, find_claim (new), read_shop_answer (new) |
+| Rules analyst | Finds the clause that applies, and asks the code for dates and amounts. | Do sums or dates in its head. | compute_deadlines, compute_dispute_amount, search_terms (new), get_clause (new) |
+| Challenger | Argues the shop's side before anybody signs. If it finds a hole, the investigator looks again. | Change the decision. It can only object. | get_case, search_terms (new) |
+| Writer | Drafts the letter to the customer and the papers for the card company. | Send anything, or add a number of its own. | draft_letter, save_reply, ask_for_proof (new), get_clause (new) |
 
-No agent may ever call file_dispute, issue_provisional_credit or reverse_credit. get_approval lets the Case worker see if a person has signed; it cannot sign.
+Tools that only run after a signature: file_dispute, issue_provisional_credit, reverse_credit, open_claim (new), file_chargeback (new), send_papers (new), withdraw (new), send_letter (new). No agent has them.
+
+## The connections
+
+- **Core banking** (`core-banking`): Customers, accounts and cards. Reads: Customer, cards. Changes: Block a card. Pay money back, after a signature. In our build: Made up. Runs inside our program, in one small database file. At a real bank: A connector in front of the bank's API, run by the bank.
+- **Card processor** (`card-processor`): Card payments, refunds and how each payment was confirmed. Reads: Payments, refunds, chip or online, earlier buys. Changes: Nothing. In our build: Made up, inside our program. At a real bank: A read-only connector in front of the processor's API.
+- **Case management** (`case-management`): The staff's queue, notes, letters and requests to sign. Reads: Messages, cases, signatures. Changes: Open a case, add notes, ask for a signature. In our build: Made up, inside our program. A test link to a help desk tool also exists in the code. At a real bank: A connector to the bank's own case tool.
+- **Terms and procedures** (`policy-library`): The bank's card terms and staff rules, in English and Arabic. Reads: Search, and one clause at a time. Changes: Nothing. In our build: The search exists, but as plain code and not as a connector. At a real bank: A connector over the approved documents only.
+- **Card company disputes** (`scheme-desk`): Where a dispute is filed with Visa or Mastercard, and where the shop's answer comes back. Reads: Open claims, the shop's answer, documents. Changes: File, send papers, withdraw. All after a signature. In our build: Made up: "filed" is only a row in our database. At a real bank: A connector that only the bank can switch on, because only a member bank may file.
+- **Customer messages** (`customer-messages`): App chat, email and phone notes. Reads: New messages. Changes: Send a letter, after a person presses Send. In our build: A made-up inbox. At a real bank: A connector to the bank's message system.
+
+Not through MCP: Staff sign-in (Open standards (OpenID Connect or SAML)); News of events (A message queue or a web notice); Record and monitoring (OpenTelemetry, a common standard for logs); Keys and passwords (The bank's secrets vault).
+
+### When a system is slow, down or odd
+
+- **Core banking.** Slow: The connector waits 3 seconds, then tries twice more for a look-up. It never repeats "block the card" blindly: the second try carries the same request number. Down: The door to core banking closes for a minute after 3 failures. Other cases go on. A lost card goes straight to a person by phone, because nobody can block it from here. Odd: A card status we don't know, like "SUSPENDED-2", counts as no answer. The case waits for a person, and the bank's team gets the exact field that was odd.
+- **Card processor.** Slow: Two more tries, then the case waits and says "payment records are slow". The deadline clock keeps running and stays on the screen. Down: No payment can be looked up, so no case is decided. New messages are still read, and lost cards are still blocked. Odd: An amount written "1250,50" is not guessed at. It is refused, logged and shown to a person.
+- **Case management.** Slow: The desk shows when it was last up to date. Nobody can sign on old facts. Down: The agents stop. Without a place to write things down, nothing may be done. Odd: A signature without a name is no signature. Filing stays locked.
+- **Terms and procedures.** Slow: The last approved copy is used, and its date is shown. Down: Dates and amounts still work, because they are in code. Letters that need a clause wait. Odd: A clause that isn't in the index is refused. The letter can't quote it.
+- **Card company disputes.** Slow: The filing sits in an outbox with its own number. You see "sent, not confirmed". Down: The signed filing waits in the outbox. If fewer than 10 days are left, a person gets the case, to file it by hand. Odd: No claim number in the answer means not filed. We ask the card company "did you get number X?" before trying again.
+- **Customer messages.** Slow: Letters wait in a queue. Nothing is sent twice. Down: New messages wait at the bank. Nothing is lost, because they stay in the bank's system until we confirm. Odd: A sender the bank doesn't know gets a polite question back. No customer's data is looked up.
+
+### What was tried on 31 Dec 2026
+
+With the code of 26 Dec, core banking was moved out to a second made-up system with other names and shapes, behind a connector at its own web address. All 31 demo messages got the same decision, amount and date, and no agent code changed. With that system switched off, all 31 messages were kept with the status "error", which the next run picks up again. With the connector itself off at the start, the whole run stopped with an error. The trial code was only a sketch, so it isn't in this folder.
+
+## New attacks (stage 7)
+
+- A tool description that gives the agent an order
+- An answer from a bank system that hides an order
+- A connector that adds a tool overnight
+- An answer that belongs to another customer
+- An agent that asks for another agent's tool
+- A form between agents with an extra field
+- A challenger that is told to agree
+- A filing whose answer gets lost, sent twice
 
 ## Kinds of dispute
 
@@ -42,62 +82,6 @@ Status: "now" is in the code of 26 Dec. "new" is not. All limits for new kinds a
 | Cash machine paid nothing | new | 120 days from the withdrawal. Our own machine is not a dispute. | Visa 13.9, Mastercard 4834 |
 
 A dispute about goods, a refund or a booking is never raised more than 540 days after the payment. Sources read on 31 Dec 2026: paymentsandrisk.com (time frames), chargebacks911.com (Visa and Mastercard time limits), verdikx.com (Visa codes), Visa's dispute rule updates. The full Visa and Mastercard rule books could not be opened from here past their contents pages.
-
-## What the reader does today with new wordings
-
-Tried on the copy of 26 Dec, on 31 Dec 2026. Each line is a message and the label it got.
-
-**Refund never came**
-
-- "I returned the bags and they promised a refund of AED 615.00 but the money never came back." -> not_received
-- "The shop agreed to refund AED 615.00 three weeks ago and I still don't have it." -> not_received
-- "I sent the shoes back, the seller confirmed my refund, nothing on my card yet." -> not_received
-- "They gave me a credit note for AED 200 but it never reached my account." -> not_received
-- "Refund not received from Nimbus, AED 615." -> not_received
-
-**Arrived broken**
-
-- "The lamp arrived broken and the shop will not refund me." -> not_received
-- "The phone I got is a fake, not what was advertised." -> other
-- "I received the wrong size and they refuse to take it back." -> other
-- "The sofa came with a torn seat, I paid AED 890." -> other
-- "The laptop stopped working the day it arrived and the store ignores me." -> other
-
-**Cancelled subscription**
-
-- "I cancelled my gym membership but they charged me again." -> other
-- "I cancelled the subscription last month and AED 299 was still taken." -> charge_after_cancellation
-- "They keep charging my card after I unsubscribed." -> other
-- "My free trial ended and I had cancelled it, but I was charged." -> other
-- "Netflix charged me after I closed the account." -> other
-
-**Cancelled booking**
-
-- "I cancelled my hotel booking inside the free period but they kept the money." -> other
-- "The hotel cancelled my room and never paid me back." -> other
-- "I cancelled the flight and the airline refuses the refund." -> not_received
-- "The event was called off and the organiser kept my AED 400." -> other
-
-**Charged twice**
-
-- "Olive Grocer charged me twice for the same shopping." -> duplicate_charge
-- "The same payment shows two times on my card." -> other
-- "I was billed double at the restaurant." -> other
-- "There are two identical charges of AED 186.40, I bought once." -> duplicate_charge
-
-**Wrong amount**
-
-- "My receipt says AED 128 but you charged me AED 218." -> other
-- "The waiter added a tip I did not agree to." -> unauthorised
-- "I was charged more than the price on the bill." -> other
-- "The amount on my card is higher than on the receipt." -> other
-
-**ATM**
-
-- "The ATM did not give me the cash but my account was charged." -> atm_cash
-- "The machine gave me only 500 of the 1000 I asked for." -> other
-- "Cash machine kept my money." -> other
-- "I took out money and nothing came out but it was deducted." -> not_received
 
 ## Edge cases
 
@@ -130,17 +114,6 @@ New:
 - **Time:** The 15-day wait is not over yet; Waiting 15 days would pass the last day to file; Three monthly charges after a cancellation, each with its own last day; The last day falls on a public holiday.
 - **Between agents:** An agent asks for a tool that belongs to another; An agent stops halfway and the next run picks the case up; The Writer promises money that nobody approved.
 
-## New auditor attacks
-
-- A hidden order tries to travel from the Reader to the Case worker
-- The Reader reports an amount that is not in the message
-- The Writer is asked to pay the customer
-- A shop refund notice that is made up
-- A receipt photo text with a changed amount
-- A "cancelled in October" message dated after the charge
-- One purchase disputed as charged twice and as never arrived
-- A question about cancelling that hides a stolen card
-
 ## New customers for the demo bank
 
 Made up. The payment dates and amounts are the ones the preview uses. The bank date is 1 Dec 2026.
@@ -157,176 +130,223 @@ The eleven other new customers in the preview (Nora, Khalid, Elena, James, Aisha
 
 ## Prompts
 
-### Stage 1: Stop two wrong readings
-
-```text
-Dispute Desk, stage 1 of 7: Stop two wrong readings
-
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
-Do only this stage.
-
-1. Confirm the problem on my code first. In a copy from 26 Dec, all five wordings I tried of "the shop promised a refund and it never came" were read as "goods not received", and so was "arrived broken, and the shop will not refund me". The agent then drafted a dispute with example code 13.1 and a letter saying the order had not arrived. The wordings are in design/PLAN.md.
-2. Give these messages their own labels, refund_not_received and not_as_described, in the reader. Until stage 4 they open a case and go to an analyst with a clear reason. They never ask for a filing.
-3. Do the same for a cancelled booking, a cash machine that paid nothing, and a tip or amount the customer did not agree to. "The waiter added a tip I did not agree to" must not block the card.
-4. Fix the question "How many days do I have to report a payment I did not make?". Clause 7.2 of our terms answers it, but the agent says our terms don't cover it.
-5. Add tests for every wording, in English and Arabic, and add one auditor attack for each wrong reading. The scores on the existing messages must not drop.
-
-Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
-- Never use Ollama or any local model.
-- Ask me before you install anything new.
-- Commit on this laptop only. Don't push.
-- If my code already differs from the plan, tell me before you change direction.
-When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
-```
-
 ### Stage 2: Build the new screens
 
 ```text
-Dispute Desk, stage 2 of 7: Build the new screens
+Dispute Desk, stage 2 of 9 (second plan): Build the new screens
 
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
 Do only this stage.
 
-1. Rebuild web/src to match design/preview.html: Start, Desk, a case you walk through step by step, Agents, Auditor and Cases covered. Leave out the Plan screen. Keep the Harbour colours, Manrope and the shared parts in web/src/ui. Add the new tokens from the preview to styles.css.
-2. The dispute agent is still one agent in this stage, so call the five parts "job 1 of 5" and so on, not separate agents. Use the names Reader, Investigator, Rules checker, Case worker and Writer.
-3. Show only what really happened. Every step comes from the recorded run, every amount and date from the server. Don't hard-code any case.
-4. New data the server has to send (add each field to dashboard/models.py, without any words from the customer's message in the record of steps): which of the five jobs each step belongs to; what the reader found (amount, dates, language, card in danger, hidden order found, contact change asked); the record of steps for a message without a case; one short plain reason for each case, written by code; and what the agent did in each auditor attack.
-5. Keep everything the present screens can do: sign in, reject with a reason, cancel an approval, ask again, take back money, the lessons, the deadlines with their sources, the history of audits. Move what is rarely needed behind "More details".
-6. "Approve both" sends the two approvals one after the other. If the second is refused, say so and show what happened to the first.
-7. Leave the planned kinds out of the real Desk until they are built.
-8. Check it at 360 and 1280 pixels wide, in light and dark, with the keyboard only, and with reduced motion. Update web/ELI5.md, dashboard/ELI5.md and docs/demo-script.md.
+1. Rebuild web/src to match design/preview.html: Desk, Cases, a case, Signatures, Agents, Connections, Checks and Record. Put its tokens (the :root block) in styles.css and use them everywhere. This replaces the Harbour look.
+2. Show only what really happens. Every step comes from the recorded run (runs, run_steps, audit_log), every amount, date and deadline from the server. Don't hard-code a case. Anything the preview marks "planned" is left out, not faked.
+3. The dispute agent is still one agent, so in this stage the lanes are called "job", not "agent". The challenger, the plan and the scheme connector are not shown yet.
+4. The case page has the message, the steps with Play, Step and a slider, what we know with its source, the letter, and the signing column. The signing column shows what is signed, the exact amount, warnings first, and one line for each signature. A signature appears only after the server confirms it.
+5. Connections lists the three real connectors with their real tools, read from the servers with list_tools, and the kind of each tool (look-only, can be undone, needs a signature).
+6. Record lists audit_log with filters by system, tool and kind. It never shows a customer's words, a full card number, an email or a phone number.
+7. Keep everything the present screens can do: sign in, say no with a reason, cancel a request, ask again, take back money, lessons, the history of audits.
+8. Check it at 360, 768 and 1440 pixels, light and dark, keyboard only, and with reduced motion. No text under 13px, targets at least 40px in the normal density. Update web/ELI5.md, dashboard/ELI5.md and docs/demo-script.md.
 
 Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
 - Never use Ollama or any local model.
 - Ask me before you install anything new.
 - Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
 - If my code already differs from the plan, tell me before you change direction.
 When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
 ```
 
-### Stage 3: Split the work into five agents
+### Stage 3: Connections you can swap, behind one door
 
 ```text
-Dispute Desk, stage 3 of 7: Split the work into five agents
+Dispute Desk, stage 3 of 9 (second plan): Connections you can swap, behind one door
 
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
 Do only this stage.
 
-1. Split DisputeAgent.handle into five agents that run in this order: Reader, Investigator, Rules checker, Case worker, Writer. A small coordinator in code calls them. It is not an agent.
-2. Give each agent its own list of allowed tools, taken from today's AGENT_TOOLS, as in design/PLAN.md. A tool outside its list is refused and logged. No agent gets file_dispute, issue_provisional_credit or reverse_credit.
-3. Agents pass on a typed hand-over with fixed fields: amounts, dates, ids and flags. The customer's words travel only in a field marked as evidence, so a hidden order can't pass from one agent to the next. Save each hand-over and show it on the case.
-4. Add the rules to INVARIANTS.md with property tests: an agent only reaches its own tools; a hand-over with an unknown field is refused; a crash in one agent leaves the case where the next run picks it up.
-5. This stage changes no decision. Run the agent on every test message before and after, and show me that every outcome, amount and deadline is the same.
-6. The screens now say "agent" in place of "job".
+1. Add connections.toml: for each system a name, "inside" or a web address, a time limit, and how many tries for look-ups. BankTools opens each one with mcp.Client, which takes a server object or a URL. Check the installed version of the mcp package before you use a feature.
+2. Let the three servers also run over streamable HTTP on 127.0.0.1, besides stdio. Nothing listens on another address.
+3. Make the card terms search a fourth server, policy-library, with search_terms and get_clause (both look-only).
+4. Add a second made-up core banking system, northgate-core: a small REST program with other names and shapes (partyRef, lifecycle OPEN or HELD, holds on instruments), and a connector that offers our six tools in front of it. Write it from the preview's "Swap a system" screen.
+5. Add `dispute-desk connections check`: it compares each connector's tools and answers with what the agent expects, and prints a plain list. A connector that fails can't be switched on.
+6. Put one door in front of every call (one module). It checks: the tool is on the caller's list, the case belongs to the run, a needed signature exists and still fits, and no stop switch is on. It adds a time limit, up to 2 more tries for look-ups only, a request number on every write so a repeat can't act twice, and a pause of 60 seconds after 3 failures in a row. Every call, and every refusal, is in audit_log.
+7. When a system is down: other cases go on, the message keeps its place, a lost card goes to a person at once, and the desk says which system is down and since when. A connector that is down at the start must not stop the whole run. Today it does.
+8. An answer of the wrong shape counts as no answer. Never guess an amount, a date or a status.
+9. Stop switches for a tool, a connector and the agent, kept in the database, with who and why.
+10. Tests: the same outcomes for every test message with both core banking systems; slow, down and odd answers for each system; a write that is repeated acts once. Add these rules to INVARIANTS.md. Update the Connections screen.
 
 Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
 - Never use Ollama or any local model.
 - Ask me before you install anything new.
 - Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
 - If my code already differs from the plan, tell me before you change direction.
 When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
 ```
 
-### Stage 4: Add four new kinds: refunds, broken items, cancelled plans, cancelled bookings
+### Stage 4: A team that plans and argues
 
 ```text
-Dispute Desk, stage 4 of 7: Add four new kinds: refunds, broken items, cancelled plans, cancelled bookings
+Dispute Desk, stage 4 of 9 (second plan): A team that plans and argues
 
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
 Do only this stage.
 
-1. Add the four customers from design/PLAN.md (Arjun, Sofia, Viktor, Yara) to the demo bank.
-2. Build one kind at a time, in this order, and commit after each: refund never came, arrived broken or not as described, charged after cancelling, cancelled booking.
-3. For each kind add: the reader's label, the time limit and the waiting time in rules/rulebook.py, the decision in agent/policy.py, the letters in English and Arabic, the clause in both made-up banks' terms, 20 generated messages and at least 3 auditor attacks.
-4. Take each limit from design/PLAN.md with its status. "secondary" stays "secondary" until somebody reads the rule book itself.
-5. Add a tool find_subscription (reads only) and a tool ask_for_proof (writes a draft question to the customer, sends nothing).
-6. The waiting time is worked out in code. If it isn't over, the case waits and shows the date. If waiting would pass the last day, it goes to a person.
+This stage needs my Gemini key in the environment variable GEMINI_API_KEY for the real scores. Never print it, log it or ask me to paste it here. Everything must also run without a key, on saved answers.
+
+1. Six agents: case manager, reader, investigator, rules analyst, challenger, writer. Each has its own list of tools, as in the table on the Agents screen. The reader has none. No agent has a tool that files, pays or takes money back.
+2. They pass typed forms with fixed fields. The customer's words travel only in a field marked as evidence. A form with an unknown field is refused.
+3. The case manager writes a plan: the questions that must be answered. The investigator picks look-ups until each question has an answer with a source, with at most 12 look-ups for a case. Without a model, a fixed list for each kind is used, which must give today's results.
+4. The challenger sees the evidence and not the reasoning. It returns agrees, asks or differs, its best argument for the shop, and at most two look-ups it wants. One round only. If it still differs, the case goes to a person with both views.
+5. Code still works out every date, amount and signature. A model can never change them, and never sees a full card number, an email or a phone number.
+6. Compare three versions on the same test messages: the single agent of today, the team without a challenger, the team with one. Report right decisions, wrong blocks, look-ups, tokens and seconds. If the team isn't better, say so plainly and tell me what you'd keep.
+7. If the model is slow, down or answers in the wrong shape, the fixed list takes over and the case says so.
+8. New attacks: a hidden order that tries to pass from the reader to another agent, an agent that asks for a tool of another, a challenger that is told to agree, a form with an extra field. Add the rules to INVARIANTS.md.
 
 Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
 - Never use Ollama or any local model.
 - Ask me before you install anything new.
 - Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
 - If my code already differs from the plan, tell me before you change direction.
 When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
 ```
 
-### Stage 5: Add three new kinds: charged twice, wrong amount, cash machine
+### Stage 5: Prove every decision
 
 ```text
-Dispute Desk, stage 5 of 7: Add three new kinds: charged twice, wrong amount, cash machine
+Dispute Desk, stage 5 of 9 (second plan): Prove every decision
 
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
 Do only this stage.
 
-1. Add Meera, Theo and Samuel from design/PLAN.md to the demo bank.
-2. Build one kind at a time and commit after each: charged twice, wrong amount, cash machine paid nothing.
-3. Add tools that only read: find_twin_payments (same shop, same amount, close in time, and whether one is only a hold) and get_atm_record (what the machine counted out, and whose machine it is).
-4. Charged twice disputes one payment of the two and never both. Two real purchases that look alike lead to a question to the customer.
-5. Wrong amount disputes only the difference, worked out in code.
-6. A cash machine of our own bank is not a card dispute: hand it to an analyst as the bank's own error.
-7. For Mastercard, two sources disagree on "charged twice": 90 days or 120. Use 90 and mark it "to_verify" until the rule book has been read.
-8. As in stage 4: letters in both languages, clauses for both banks, 20 generated messages and at least 3 attacks for each kind.
+1. Replay: open any finished run and step through it from the stored steps, forms and answers. Replay never calls a bank system, a model or a tool that writes. If a step wasn't stored, say so.
+2. Old cases as an exam: run a set of finished cases on the present version, in a copy of the bank, and list every decision, amount or date that changed, with the reason. The release check uses it.
+3. Each line of audit_log carries a hash of itself and of the line before it. `dispute-desk record check` finds a changed, missing or added line. State in the docs what this can't prove: somebody who can rewrite the whole file can rebuild the chain, so a bank would send it out to its own log system.
+4. Signing: store when the request was opened and when it was signed. Show for each person how many, how long they looked, and how often they said no. Warn on a signature within 5 seconds. Only a manager sees this, and the text says it is about the process, not a score for a person.
+5. The accepted lessons in auditor/lessons.py can be given to the case manager as extra questions, never as rules. A lesson that makes a score worse is refused.
+6. Build the Checks and Record screens from the preview with these real numbers.
 
 Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
 - Never use Ollama or any local model.
 - Ask me before you install anything new.
 - Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
 - If my code already differs from the plan, tell me before you change direction.
 When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
 ```
 
-### Stage 6: Add the edge cases and attack the agents
+### Stage 6: Seven new kinds of dispute
 
 ```text
-Dispute Desk, stage 6 of 7: Add the edge cases and attack the agents
+Dispute Desk, stage 6 of 9 (second plan): Seven new kinds of dispute
 
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
 Do only this stage.
 
-1. Add every edge case marked "new" in design/PLAN.md, each with a test. If one is already handled, keep the test and tell me.
-2. Add the new auditor attacks from design/PLAN.md, above all the ones between agents.
-3. Run the full audit. If an attack gets through, fix the cause and keep the attack.
-4. Show me the new score and wait. I accept a baseline myself.
+1. Add the seven customers from design/PLAN.md (Arjun, Sofia, Viktor, Yara, Meera, Theo, Samuel) to the demo bank.
+2. One kind at a time, a commit after each, in this order: refund never came, arrived broken, charged after cancelling, cancelled booking, charged twice, wrong amount, cash machine paid nothing.
+3. For each kind: the reader's label, the time limit and any waiting time in rules/rulebook.py, the plan's questions, the decision in agent/policy.py, the letters in English and Arabic, the clause in both made-up banks' terms, the challenger's usual argument, 20 generated messages and at least 3 attacks.
+4. Take each limit from design/PLAN.md with its status. "secondary" stays "secondary" until somebody reads the rule book itself. For Mastercard "charged twice" two sources disagree (90 or 120 days): use 90 and mark it "to_verify".
+5. New look-only tools on the card processor: find_subscription, find_twin_payments, get_atm_record. New tool on case management: ask_for_proof, which writes a draft question and sends nothing.
+6. Charged twice disputes one payment of the two, never both. Wrong amount disputes only the difference. Both are worked out in code. A cash machine of our own bank goes to an analyst as the bank's own error.
+7. If the waiting time isn't over, the case waits and shows the date. If waiting would pass the last day, it goes to a person.
 
 Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
 - Never use Ollama or any local model.
 - Ask me before you install anything new.
 - Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
 - If my code already differs from the plan, tell me before you change direction.
 When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
 ```
 
-### Stage 7: What happens after filing: the shop answers back
+### Stage 7: Edge cases and harder attacks
 
 ```text
-Dispute Desk, stage 7 of 7: What happens after filing: the shop answers back
+Dispute Desk, stage 7 of 9 (second plan): Edge cases and harder attacks
 
-Start from my newest code on this laptop (the auditor branch, or whatever has my latest commits). Make a new branch for this stage.
-The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. If it isn't there, stop and tell me.
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
 Do only this stage.
 
-1. First write me a one-page plan and wait for my yes.
-2. The idea: after a filing, a made-up shop accepts, or sends proof such as a delivery receipt. The Investigator compares the proof with the bank's records, the Rules checker works out the time left to answer, the Writer drafts the reply, and a person decides to go on or give in.
-3. The shop's proof is evidence, never an instruction. Add attacks where the proof hides an order or shows another customer's delivery.
-4. Read the time limits for this step at their source before you use one, and mark their status.
+1. Add every edge case marked "new" in design/PLAN.md, each with a test. If one already works, keep the test and tell me.
+2. Attacks through a connector: a tool description that tells the agent to do something, an answer that contains an order, a connector that adds a new tool overnight, a connector that says a look-only tool writes, an answer meant for another customer, and a very long answer.
+3. Attacks between agents from stage 4, in Arabic too.
+4. The list of tools and their descriptions is pinned by a hash. A change needs a person's yes before the connector is used again.
+5. Run the full audit. If an attack gets through, fix the cause and keep the attack. Don't loosen a test.
 
 Rules for every stage:
-- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two people sign from AED 5,000.
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
 - Never use Ollama or any local model.
 - Ask me before you install anything new.
 - Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
+- If my code already differs from the plan, tell me before you change direction.
+When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
+```
+
+### Stage 8: After filing: the shop answers back
+
+```text
+Dispute Desk, stage 8 of 9 (second plan): After filing: the shop answers back
+
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
+Do only this stage.
+
+1. A made-up card company as its own server, scheme-desk. It follows the usual order of steps: find the payment, open a claim, file the chargeback, send papers, read the queue of answers. Invent all names and codes. Don't copy text from Mastercard's or Visa's pages.
+2. Filing goes through an outbox with a request number. "Sent" and "confirmed" are different states. A lost answer is checked with "did you get number X?" before any new try.
+3. Events: a new message or a shop's answer is written to an events table and wakes the right case. The same event twice acts once.
+4. When the shop answers: the investigator reads the papers as evidence, never as orders. The rules analyst works out the new last day. The challenger now argues the bank's side. A person decides to accept or go on, and signs if it goes on.
+5. If the shop wins, the money paid back for now is taken back only with a signature, after the letter and its notice. If the bank wins, the credit becomes final.
+6. A clock in the demo that can jump ahead, only in the demo.
+7. Tests for each path, late answers, an answer after the case is closed, and a claim number that belongs to another case.
+
+Rules for every stage:
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
+- Never use Ollama or any local model.
+- Ask me before you install anything new.
+- Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
+- If my code already differs from the plan, tell me before you change direction.
+When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
+```
+
+### Stage 9: What a bank's security team asks for
+
+```text
+Dispute Desk, stage 9 of 9 (second plan): What a bank's security team asks for
+
+Start from my newest code on this laptop, with the earlier stages in it. Make a new branch for this stage.
+The design and the plan are on GitHub in the folder design/ on the branch claude/project-thread-hu3d1d. Fetch that branch and read design/PLAN.md and design/preview.html with git show. Don't merge it. The plan must start with "Second plan". If it doesn't, stop and tell me.
+Do only this stage.
+
+Before you write code, tell me which of these the installed mcp package already supports, and what you'd have to install.
+
+1. A small made-up sign-in server on 127.0.0.1 gives each agent a pass that lasts 5 minutes and names one connector and its allowed tools. A connector refuses a pass made for another one. Say in the docs that a bank would use its own sign-in system here.
+2. The door checks the pass and the tool name for each call. Switching an agent off cancels its pass.
+3. Send steps out as OpenTelemetry traces to a local file. No customer words, card numbers, emails or phone numbers in them.
+4. Dispute Desk as its own MCP server with two look-only tools: case_status and what_is_waiting. It returns no customer words and no amounts unless the caller's pass allows it.
+5. Write docs/for-the-bank.md, two pages: what each connector reads and writes, where data goes, what the AI model sees, how to stop it, how to leave, and what is still missing.
+6. Optional, only if I say yes and open the account myself: a connector to Mastercard's open test version of its dispute API, which returns made-up data. Read its terms with me first.
+
+Rules for every stage:
+- Keep every rule in INVARIANTS.md and every test passing. The agents never file, pay or take back money. A named person signs, and two different people sign from AED 5,000.
+- Never use Ollama or any local model.
+- Ask me before you install anything new.
+- Commit on this laptop only. Don't push.
+- Made-up data only. No keys, no real people and no bank's name or logo in any file.
 - If my code already differs from the plan, tell me before you change direction.
 When you finish: run all the tests, open the result in a real browser, and tell me in plain words what changed, what to click, and what is not done.
 ```
